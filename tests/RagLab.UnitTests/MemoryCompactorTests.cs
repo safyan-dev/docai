@@ -23,14 +23,27 @@ sealed class CountingChatClient : IChatClient
 
     public IReadOnlyList<ChatMessage> LastRequest => inner.LastStreamRequest;
 
-    public Task<string> CompleteAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+    public Task<ChatCompletion> CompleteAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
     {
         CompleteCallCount++;
         return inner.CompleteAsync(messages, cancellationToken);
     }
 
+    public Task<ChatCompletion> CompleteAsync(
+        IReadOnlyList<ChatMessage> messages,
+        IReadOnlyList<ChatTool>? tools,
+        bool jsonMode,
+        CancellationToken cancellationToken = default)
+    {
+        CompleteCallCount++;
+        return inner.CompleteAsync(messages, tools, jsonMode, cancellationToken);
+    }
+
     public IAsyncEnumerable<ChatStreamChunk> StreamAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
         => inner.StreamAsync(messages, cancellationToken);
+
+    public IAsyncEnumerable<ChatStreamChunk> StreamAsync(IReadOnlyList<ChatMessage> messages, IReadOnlyList<ChatTool>? tools, CancellationToken cancellationToken = default)
+        => inner.StreamAsync(messages, tools, cancellationToken);
 }
 
 public sealed class ConversationSessionTests

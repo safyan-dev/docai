@@ -16,12 +16,12 @@ public sealed class LlmConversationCompactor(IChatClient chatClient) : IConversa
         var oldTurns = session.TakeOldest(TurnsToFold);
         var transcript = string.Join("\n", oldTurns.Select(turn => $"{turn.Role}: {turn.Content}"));
 
-        var summary = await chatClient.CompleteAsync(
+        var completion = await chatClient.CompleteAsync(
         [
             new ChatMessage("system", "Merge the previous summary and new turns into a concise summary (max 120 words). Keep facts, names, decisions."),
             new ChatMessage("user", $"Previous summary:\n{session.Summary}\n\nNew turns:\n{transcript}")
         ], cancellationToken);
-        session.Summary = LimitWords(summary, MaxSummaryWords);
+        session.Summary = LimitWords(completion.Content, MaxSummaryWords);
     }
 
     static string LimitWords(string text, int maxWords)

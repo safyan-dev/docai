@@ -22,18 +22,40 @@ public sealed class FakeChatClient : IChatClient
 
     public IReadOnlyList<ChatMessage> LastStreamRequest { get; private set; } = [];
 
+    public IReadOnlyList<ChatTool>? LastTools { get; private set; }
+
+    public bool LastJsonMode { get; private set; }
+
+    /// <summary>Tool calls surfaced by the fake's non-streaming completion. Default null.</summary>
+    public IReadOnlyList<ChatToolCall>? CompleteToolCalls { get; set; }
+
     private int _streamCallCount;
 
     public int StreamCallCount => _streamCallCount;
 
-    public Task<string> CompleteAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+    public Task<ChatCompletion> CompleteAsync(IReadOnlyList<ChatMessage> messages, CancellationToken cancellationToken = default)
+        => CompleteAsync(messages, null, jsonMode: false, cancellationToken);
+
+    public Task<ChatCompletion> CompleteAsync(
+        IReadOnlyList<ChatMessage> messages,
+        IReadOnlyList<ChatTool>? tools,
+        bool jsonMode,
+        CancellationToken cancellationToken = default)
     {
         LastStreamRequest = messages;
-        return Task.FromResult(Reply);
+        LastTools = tools;
+        LastJsonMode = jsonMode;
+        return Task.FromResult(new ChatCompletion(Reply, CompleteToolCalls));
     }
+
+    public IAsyncEnumerable<ChatStreamChunk> StreamAsync(
+        IReadOnlyList<ChatMessage> messages,
+        CancellationToken cancellationToken = default)
+        => StreamAsync(messages, null, cancellationToken);
 
     public async IAsyncEnumerable<ChatStreamChunk> StreamAsync(
         IReadOnlyList<ChatMessage> messages,
+        IReadOnlyList<ChatTool>? tools,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _streamCallCount);
