@@ -10,6 +10,7 @@ using RagLab.Memory;
 using RagLab.Monitoring;
 using RagLab.Rag;
 using RagLab.Search;
+using RagLab.Tools;
 
 namespace RagLab.DependencyInjection;
 
@@ -41,6 +42,14 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IRetriever, DocumentRetriever>();
         services.AddTransient<IRagPipeline, RagPipeline>();
 
+        // T-15: read-only tool catalog. Every ITool registered in DI is auto-registered
+        // into the singleton IToolRegistry.
+        services.AddSingleton<ITool, SearchDocsTool>();
+        services.AddSingleton<ITool, ReadDocChunkTool>();
+        services.AddSingleton<ITool, SummarizeTool>();
+        services.AddSingleton<IToolRegistry>(sp => new ToolRegistry(
+            sp.GetServices<ITool>(),
+            sp.GetService<ILogger<ToolRegistry>>()));
         services.AddSingleton<EventHub>();
 
         return services;
