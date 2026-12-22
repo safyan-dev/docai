@@ -9,6 +9,7 @@ using RagLab.Documents;
 using RagLab.Llm;
 using RagLab.Memory;
 using RagLab.Monitoring;
+using RagLab.Orchestration;
 using RagLab.Rag;
 using RagLab.Search;
 using RagLab.Tools;
@@ -57,6 +58,10 @@ public static class ServiceCollectionExtensions
             sp.GetServices<ITool>(),
             sp.GetService<ILogger<ToolRegistry>>()));
         services.AddSingleton<EventHub>();
+
+        // T-11: NL-task planner + in-memory plan store (T-13 swaps in a DB-backed store).
+        services.AddSingleton<IPlanner, Planner>();
+        services.AddSingleton<IPlanStore, InMemoryPlanStore>();
 
         return services;
     }
