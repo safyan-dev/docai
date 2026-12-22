@@ -125,8 +125,158 @@ app.MapPost("/api/tasks", async (CreateTaskReq body, IPlanner planner, IPlanStor
     }
 });
 
+// T-13: plan approval gate, driven by PlanStateMachine's legal edge set.
+app.MapPost("/api/plans/{id}/submit", async (string id, IPlanStore store, CancellationToken ct) =>
+{
+    var record = await store.GetAsync(id, ct);
+    if (record is null) return Results.NotFound(new { error = "Plan not found" });
+
+    try
+    {
+        PlanStateMachine.Submit(record.ToApprovalRecord(), DateTimeOffset.UtcNow);
+        await store.UpdateStatusAsync(id, PlanStatus.AwaitingApproval, cancellationToken: ct);
+        return Results.Ok(new { id, status = "awaiting_approval" });
+    }
+    catch (PlanTransitionException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+    }
+});
+
+app.MapPost("/api/plans/{id}/approve", async (string id, ApprovePlanReq? body, IPlanStore store, CancellationToken ct) =>
+{
+    var record = await store.GetAsync(id, ct);
+    if (record is null) return Results.NotFound(new { error = "Plan not found" });
+
+    try
+    {
+        var approved = PlanStateMachine.Approve(record.ToApprovalRecord(), body?.ApprovedBy ?? "anonymous", DateTimeOffset.UtcNow);
+        await store.UpdateStatusAsync(id, PlanStatus.Approved, approved.ApprovedBy, approved.ApprovedAtUtc, ct);
+        return Results.Ok(new { id, status = "approved", approvedBy = approved.ApprovedBy });
+    }
+    catch (PlanTransitionException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+    }
+    catch (PlanApprovalValidationException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+    }
+});
+
+app.MapPost("/api/plans/{id}/discard", async (string id, IPlanStore store, CancellationToken ct) =>
+{
+    var record = await store.GetAsync(id, ct);
+    if (record is null) return Results.NotFound(new { error = "Plan not found" });
+
+    try
+    {
+        PlanStateMachine.Discard(record.ToApprovalRecord(), DateTimeOffset.UtcNow);
+        await store.UpdateStatusAsync(id, PlanStatus.Discarded, cancellationToken: ct);
+        return Results.Ok(new { id, status = "discarded" });
+    }
+    catch (PlanTransitionException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status409Conflict);
+    }
+});
+
+// Only an approved plan can start a run — the state machine's terminal approval state.
+app.MapPost("/api/plans/{id}/runs", async (string id, IPlanStore plans, IRunStore runs, RunQueue queue, CancellationToken ct) =>
+{
+    var record = await plans.GetAsync(id, ct);
+    if (record is null) return Results.NotFound(new { error = "Plan not found" });
+
+    if (record.Status is not PlanStatus.Approved)
+        return Results.Json(
+            new { error = $"plan {id} is {PlanApi.Camel(record.Status)}; only an approved plan can be run" },
+            statusCode: StatusCodes.Status409Conflict);
+
+    var run = await runs.CreateRunAsync(id, ct);
+    queue.TryEnqueue(run.Id);
+    return Results.Created($"/api/runs/{run.Id}", new { runId = run.Id, status = "pending" });
+});
+
+app.MapGet("/api/runs", async (IRunStore runs, string? status, CancellationToken ct) =>
+{
+    RunStatus? parsed = null;
+    if (status is not null)
+    {
+        if (!Enum.TryParse(status, ignoreCase: true, out RunStatus value))
+            return Results.BadRequest(new { error = $"unknown run status '{status}'" });
+        parsed = value;
+    }
+
+    var list = await runs.ListRunsAsync(parsed, ct);
+    return Results.Ok(list.Select(run => new
+    {
+        id = run.Id,
+        planId = run.PlanId,
+        status = PlanApi.Camel(run.Status),
+        error = run.Error,
+        startedAt = run.StartedAtUtc,
+        finishedAt = run.FinishedAtUtc,
+        promptTokens = run.PromptTokens,
+        completionTokens = run.CompletionTokens,
+        createdAt = run.CreatedAtUtc,
+    }));
+});
+
+app.MapGet("/api/runs/{id}", async (string id, IRunStore runs, CancellationToken ct) =>
+{
+    var run = await runs.GetRunAsync(id, ct);
+    if (run is null) return Results.NotFound(new { error = "Run not found" });
+
+    var executions = await runs.GetExecutionsAsync(id, ct);
+    return Results.Ok(new
+    {
+        id = run.Id,
+        planId = run.PlanId,
+        status = PlanApi.Camel(run.Status),
+        error = run.Error,
+        startedAt = run.StartedAtUtc,
+        finishedAt = run.FinishedAtUtc,
+        promptTokens = run.PromptTokens,
+        completionTokens = run.CompletionTokens,
+        createdAt = run.CreatedAtUtc,
+        executions = executions.Select(execution => new
+        {
+            id = execution.Id,
+            stepId = execution.StepId,
+            agent = PlanApi.Camel(execution.Agent),
+            instruction = execution.Instruction,
+            status = PlanApi.Camel(execution.Status),
+            attempt = execution.Attempt,
+            output = execution.Output,
+            startedAt = execution.StartedAtUtc,
+            finishedAt = execution.FinishedAtUtc,
+            promptTokens = execution.PromptTokens,
+            completionTokens = execution.CompletionTokens,
+        }),
+    });
+});
+
+app.MapPost("/api/runs/{id}/cancel", async (string id, IRunStore runs, CancellationToken ct) =>
+{
+    var run = await runs.GetRunAsync(id, ct);
+    if (run is null) return Results.NotFound(new { error = "Run not found" });
+
+    if (!await runs.CancelRunAsync(id, ct))
+        return Results.Json(
+            new { error = $"run {id} is {PlanApi.Camel(run.Status)}; only a pending or running run can be cancelled" },
+            statusCode: StatusCodes.Status409Conflict);
+
+    return Results.Ok(new { id, status = "cancelled" });
+});
+
 app.Run("http://localhost:5080");
 record ChatReq(string SessionId, string Message, string[]? DocumentIds = null);
 record CreateTaskReq(string Task, string[]? DocumentIds = null);
+record ApprovePlanReq(string? ApprovedBy = null);
+
+static class PlanApi
+{
+    public static string Camel(Enum value) => JsonNamingPolicy.CamelCase.ConvertName(value.ToString());
+}
 
 public partial class Program { }

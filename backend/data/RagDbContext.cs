@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pgvector.EntityFrameworkCore;
 using RagLab.Configuration;
+using RagLab.Orchestration;
 
 namespace RagLab.Data;
 
@@ -13,6 +14,9 @@ public sealed class RagDbContext(
     public DbSet<ChunkEntity> Chunks => Set<ChunkEntity>();
     public DbSet<ChatSessionEntity> ChatSessions => Set<ChatSessionEntity>();
     public DbSet<ChatMessageEntity> ChatMessages => Set<ChatMessageEntity>();
+    public DbSet<PlanEntity> Plans => Set<PlanEntity>();
+    public DbSet<RunEntity> Runs => Set<RunEntity>();
+    public DbSet<AgentExecutionEntity> AgentExecutions => Set<AgentExecutionEntity>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -75,6 +79,64 @@ public sealed class RagDbContext(
             entity.HasOne(message => message.Session)
                 .WithMany(session => session.Messages)
                 .HasForeignKey(message => message.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlanEntity>(entity =>
+        {
+            entity.ToTable("plans");
+            entity.HasKey(plan => plan.Id);
+            entity.Property(plan => plan.Id).HasColumnName("id");
+            entity.Property(plan => plan.PlanJson).HasColumnName("plan_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(plan => plan.Status).HasColumnName("status").HasConversion<string>().IsRequired();
+            entity.Property(plan => plan.CreatedAt).HasColumnName("created_at");
+            entity.Property(plan => plan.ApprovedBy).HasColumnName("approved_by");
+            entity.Property(plan => plan.ApprovedAt).HasColumnName("approved_at");
+        });
+
+        modelBuilder.Entity<RunEntity>(entity =>
+        {
+            entity.ToTable("runs");
+            entity.HasKey(run => run.Id);
+            entity.Property(run => run.Id).HasColumnName("id");
+            entity.Property(run => run.PlanId).HasColumnName("plan_id").IsRequired();
+            entity.Property(run => run.Status).HasColumnName("status").HasConversion<string>().IsRequired();
+            entity.Property(run => run.Error).HasColumnName("error");
+            entity.Property(run => run.StartedAt).HasColumnName("started_at");
+            entity.Property(run => run.FinishedAt).HasColumnName("finished_at");
+            entity.Property(run => run.PromptTokens).HasColumnName("prompt_tokens");
+            entity.Property(run => run.CompletionTokens).HasColumnName("completion_tokens");
+            entity.Property(run => run.CreatedAt).HasColumnName("created_at");
+
+            entity.HasIndex(run => run.PlanId);
+            entity.HasIndex(run => run.Status);
+            entity.HasOne(run => run.Plan)
+                .WithMany(plan => plan.Runs)
+                .HasForeignKey(run => run.PlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AgentExecutionEntity>(entity =>
+        {
+            entity.ToTable("agent_executions");
+            entity.HasKey(execution => execution.Id);
+            entity.Property(execution => execution.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            entity.Property(execution => execution.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(execution => execution.StepId).HasColumnName("step_id").IsRequired();
+            entity.Property(execution => execution.Agent).HasColumnName("agent").HasConversion<string>().IsRequired();
+            entity.Property(execution => execution.Instruction).HasColumnName("instruction").IsRequired();
+            entity.Property(execution => execution.Status).HasColumnName("status").HasConversion<string>().IsRequired();
+            entity.Property(execution => execution.Attempt).HasColumnName("attempt");
+            entity.Property(execution => execution.Output).HasColumnName("output");
+            entity.Property(execution => execution.StartedAt).HasColumnName("started_at");
+            entity.Property(execution => execution.FinishedAt).HasColumnName("finished_at");
+            entity.Property(execution => execution.PromptTokens).HasColumnName("prompt_tokens");
+            entity.Property(execution => execution.CompletionTokens).HasColumnName("completion_tokens");
+
+            entity.HasIndex(execution => execution.RunId);
+            entity.HasOne(execution => execution.Run)
+                .WithMany(run => run.Executions)
+                .HasForeignKey(execution => execution.RunId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

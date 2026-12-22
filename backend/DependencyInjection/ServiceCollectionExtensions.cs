@@ -59,9 +59,17 @@ public static class ServiceCollectionExtensions
             sp.GetService<ILogger<ToolRegistry>>()));
         services.AddSingleton<EventHub>();
 
-        // T-11: NL-task planner + in-memory plan store (T-13 swaps in a DB-backed store).
+        // T-11: NL-task planner. The plan store moved to Postgres in T-13;
+        // InMemoryPlanStore remains available to unit tests.
         services.AddSingleton<IPlanner, Planner>();
-        services.AddSingleton<IPlanStore, InMemoryPlanStore>();
+
+        // T-13: run persistence and the background worker. Registered after
+        // DatabaseInitializer so migrations are applied before the worker starts.
+        services.AddSingleton<IPlanStore, DbPlanStore>();
+        services.AddSingleton<IRunStore, DbRunStore>();
+        services.AddSingleton<IStepExecutor, NoOpStepExecutor>();
+        services.AddSingleton<RunQueue>();
+        services.AddHostedService<RunWorker>();
 
         return services;
     }
