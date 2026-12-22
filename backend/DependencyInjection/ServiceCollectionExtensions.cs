@@ -33,7 +33,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDocumentIngestionService, DocumentIngestionService>();
         services.AddSingleton<IDocumentRepository>(sp => sp.GetRequiredService<IVectorStore>());
         services.AddSingleton<IVectorSearch>(sp => sp.GetRequiredService<IVectorStore>());
-        services.AddSingleton<ISessionStore, ConversationMemory>();
+        services.AddSingleton<ISessionStore, DbConversationSessionStore>();
         services.AddSingleton<IPromptBuilder, RagPromptBuilder>();
 
         services.AddTransient<IConversationCompactor, LlmConversationCompactor>();

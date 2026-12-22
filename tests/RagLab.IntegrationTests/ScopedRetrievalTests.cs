@@ -1,37 +1,52 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using RagLab.Llm;
 using RagLab.Contracts;
 using RagLab.Documents;
 using RagLab.Rag;
 using RagLab.Search;
-using Testcontainers.PostgreSql;
-using Xunit;
 
 namespace RagLab.IntegrationTests;
 
 /// <summary>
-/// T-06: scoped vector retrieval against a real pgvector container. Fakes the LLM and
-/// embedding clients with deterministic per-document vectors ([1,0,0] for doc A,
-/// [0,1,0] for doc B) so cosine similarity ordering is exact.
+/// T-06: scoped vector retrieval against the shared pgvector app. Fakes the embedding
+/// client with deterministic per-document vectors ([1,0,0] for doc A, [0,1,0] for doc B)
+/// so cosine similarity ordering is exact.
 /// </summary>
-public sealed class ScopedRetrievalTests : IClassFixture<ScopedRetrievalFixture>
+[Collection("Integration")]
+public sealed class ScopedRetrievalTests(RagLabApp app) : IAsyncLifetime
 {
-    readonly ScopedRetrievalFixture fixture;
+    const string DocA = "a06doc1";
+    const string DocB = "b06doc1";
 
-    public ScopedRetrievalTests(ScopedRetrievalFixture fixture) => this.fixture = fixture;
+    public async Task InitializeAsync()
+    {
+        await app.ResetAsync();
+        app.Chat.Inner = new FakeChatClient { Reply = "scoped answer " };
+        app.FakeEmbeddings.Vectors["find alpha"] = [1f, 0f, 0f];
+        app.FakeEmbeddings.Vectors["find beta"] = [0f, 1f, 0f];
+
+        var store = app.Services.GetRequiredService<IVectorStore>();
+        store.Add(
+        [
+            new Chunk(DocA, "alpha.txt", 0, "alpha text one", [1f, 0f, 0f]),
+            new Chunk(DocA, "alpha.txt", 1, "alpha text two", [0.9f, 0.1f, 0f]),
+        ]);
+        store.Add(
+        [
+            new Chunk(DocB, "beta.md", 0, "beta text one", [0f, 1f, 0f]),
+        ]);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public void Search_ScopedToDocA_ReturnsOnlyDocAChunksOrderedBySimilarity()
     {
-        var hits = fixture.Store.Search([1f, 0f, 0f], documentIds: [ScopedRetrievalFixture.DocA]);
+        var hits = Store().Search([1f, 0f, 0f], documentIds: [DocA]);
 
         Assert.NotEmpty(hits);
-        Assert.All(hits, hit => Assert.Equal(ScopedRetrievalFixture.DocA, hit.Chunk.DocId));
+        Assert.All(hits, hit => Assert.Equal(DocA, hit.Chunk.DocId));
         Assert.Equal("alpha text one", hits[0].Chunk.Text);
         Assert.Equal("alpha text two", hits[1].Chunk.Text);
         Assert.Equal(1f, hits[0].Score, 3);
@@ -41,17 +56,17 @@ public sealed class ScopedRetrievalTests : IClassFixture<ScopedRetrievalFixture>
     [Fact]
     public void Search_ScopedToDocB_ReturnsOnlyDocBChunks()
     {
-        var hits = fixture.Store.Search([1f, 0f, 0f], documentIds: [ScopedRetrievalFixture.DocB]);
+        var hits = Store().Search([1f, 0f, 0f], documentIds: [DocB]);
 
         Assert.NotEmpty(hits);
-        Assert.All(hits, hit => Assert.Equal(ScopedRetrievalFixture.DocB, hit.Chunk.DocId));
+        Assert.All(hits, hit => Assert.Equal(DocB, hit.Chunk.DocId));
         Assert.Equal("beta text one", hits[0].Chunk.Text);
     }
 
     [Fact]
     public void Search_ScopedToUnknownDocumentId_ReturnsEmpty()
     {
-        var hits = fixture.Store.Search([1f, 0f, 0f], documentIds: ["does-not-exist"]);
+        var hits = Store().Search([1f, 0f, 0f], documentIds: ["does-not-exist"]);
 
         Assert.Empty(hits);
     }
@@ -59,7 +74,7 @@ public sealed class ScopedRetrievalTests : IClassFixture<ScopedRetrievalFixture>
     [Fact]
     public void Search_Unscoped_ReturnsChunksFromBothDocumentsRankedBySimilarity()
     {
-        var hits = fixture.Store.Search([1f, 0f, 0f]);
+        var hits = Store().Search([1f, 0f, 0f]);
 
         Assert.Equal(
             ["alpha text one", "alpha text two", "beta text one"],
@@ -72,28 +87,28 @@ public sealed class ScopedRetrievalTests : IClassFixture<ScopedRetrievalFixture>
     [Fact]
     public async Task DocumentRetriever_WithScope_EmbedsQuestionAndReturnsOnlyScopedContext()
     {
-        var retriever = new DocumentRetriever(fixture.Embeddings, fixture.Store);
-        var callsBefore = fixture.Embeddings.EmbedCallCount;
+        var retriever = new DocumentRetriever(app.FakeEmbeddings, Store());
+        var callsBefore = app.FakeEmbeddings.EmbedCallCount;
 
-        var result = await retriever.RetrieveAsync("find alpha", documentIds: [ScopedRetrievalFixture.DocA]);
+        var result = await retriever.RetrieveAsync("find alpha", documentIds: [DocA]);
 
         Assert.Contains("alpha text one", result.Context);
         Assert.Contains("alpha text two", result.Context);
         Assert.DoesNotContain("beta text one", result.Context);
-        Assert.All(result.Sources, source => Assert.Equal(ScopedRetrievalFixture.DocA, source.Chunk.DocId));
-        Assert.Equal(callsBefore + 1, fixture.Embeddings.EmbedCallCount);
+        Assert.All(result.Sources, source => Assert.Equal(DocA, source.Chunk.DocId));
+        Assert.Equal(callsBefore + 1, app.FakeEmbeddings.EmbedCallCount);
     }
 
     [Fact]
     public async Task Chat_WithScope_StreamsAnswerAndTraceCitesOnlyScopedDocument()
     {
-        var client = fixture.Factory.CreateClient();
+        var client = app.Client;
 
         var response = await client.PostAsJsonAsync("/api/chat", new
         {
             sessionId = "s-scoped",
             message = "find alpha",
-            documentIds = new[] { ScopedRetrievalFixture.DocA },
+            documentIds = new[] { DocA },
         });
         response.EnsureSuccessStatusCode();
 
@@ -113,7 +128,7 @@ public sealed class ScopedRetrievalTests : IClassFixture<ScopedRetrievalFixture>
     [Fact]
     public async Task Chat_Unscoped_StillReturnsBothDocumentsAndDocsEndpointWorks()
     {
-        var client = fixture.Factory.CreateClient();
+        var client = app.Client;
 
         var chatResponse = await client.PostAsJsonAsync("/api/chat", new
         {
@@ -135,6 +150,8 @@ public sealed class ScopedRetrievalTests : IClassFixture<ScopedRetrievalFixture>
         Assert.Contains(docs, doc => doc.Name == "alpha.txt");
         Assert.Contains(docs, doc => doc.Name == "beta.md");
     }
+
+    IVectorStore Store() => app.Services.GetRequiredService<IVectorStore>();
 
     static readonly JsonSerializerOptions SseJson = new(JsonSerializerDefaults.Web);
 
@@ -163,61 +180,4 @@ file static class RagEventDefaults
     public const string TraceType = "trace";
     public const string TokenType = "token";
     public const string DoneType = "done";
-}
-
-/// <summary>
-/// Shared pgvector container + configured WebApplicationFactory for the scoped
-/// retrieval suite, seeded with two documents carrying distinct fake vectors.
-/// </summary>
-public sealed class ScopedRetrievalFixture : IAsyncLifetime
-{
-    public const string DocA = "a06doc1";
-    public const string DocB = "b06doc1";
-
-    readonly PostgreSqlContainer container = new PostgreSqlBuilder()
-        .WithImage("pgvector/pgvector:pg16")
-        .Build();
-
-    public FakeChatClient Chat { get; } = new() { Reply = "scoped answer " };
-    public FakeEmbeddingClient Embeddings { get; } = new() { DefaultVector = [1f, 0f, 0f] };
-    public WebApplicationFactory<Program> Factory { get; private set; } = null!;
-    public IVectorStore Store { get; private set; } = null!;
-
-    public async Task InitializeAsync()
-    {
-        Embeddings.Vectors["find alpha"] = [1f, 0f, 0f];
-        Embeddings.Vectors["find beta"] = [0f, 1f, 0f];
-
-        await container.StartAsync();
-
-        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-        {
-            builder.UseSetting("ConnectionStrings:Postgres", container.GetConnectionString());
-            builder.UseSetting("Llm:EmbeddingDimensions", "3");
-            builder.ConfigureTestServices(services =>
-            {
-                services.RemoveAll<IChatClient>();
-                services.AddSingleton<IChatClient>(Chat);
-                services.RemoveAll<IEmbeddingClient>();
-                services.AddSingleton<IEmbeddingClient>(Embeddings);
-            });
-        });
-
-        Store = Factory.Services.GetRequiredService<IVectorStore>();
-        Store.Add(
-        [
-            new Chunk(DocA, "alpha.txt", 0, "alpha text one", [1f, 0f, 0f]),
-            new Chunk(DocA, "alpha.txt", 1, "alpha text two", [0.9f, 0.1f, 0f]),
-        ]);
-        Store.Add(
-        [
-            new Chunk(DocB, "beta.md", 0, "beta text one", [0f, 1f, 0f]),
-        ]);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (Factory is not null) await Factory.DisposeAsync();
-        await container.DisposeAsync();
-    }
 }

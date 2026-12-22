@@ -11,6 +11,8 @@ public sealed class RagDbContext(
 {
     public DbSet<DocumentEntity> Documents => Set<DocumentEntity>();
     public DbSet<ChunkEntity> Chunks => Set<ChunkEntity>();
+    public DbSet<ChatSessionEntity> ChatSessions => Set<ChatSessionEntity>();
+    public DbSet<ChatMessageEntity> ChatMessages => Set<ChatMessageEntity>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -45,9 +47,35 @@ public sealed class RagDbContext(
                 .HasForeignKey(chunk => chunk.DocumentId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // pgvector's HNSW index supports at most 2,000 dimensions for the vector type.
-            if (dimensions <= 2000)
-                entity.HasIndex(chunk => chunk.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+        // pgvector's HNSW index supports at most 2,000 dimensions for the vector type.
+        if (dimensions <= 2000)
+            entity.HasIndex(chunk => chunk.Embedding).HasMethod("hnsw").HasOperators("vector_cosine_ops");
+        });
+
+        modelBuilder.Entity<ChatSessionEntity>(entity =>
+        {
+            entity.ToTable("chat_sessions");
+            entity.HasKey(session => session.Id);
+            entity.Property(session => session.Id).HasColumnName("id");
+            entity.Property(session => session.Summary).HasColumnName("summary").IsRequired().HasDefaultValue("");
+            entity.Property(session => session.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+        });
+
+        modelBuilder.Entity<ChatMessageEntity>(entity =>
+        {
+            entity.ToTable("chat_messages");
+            entity.HasKey(message => message.Id);
+            entity.Property(message => message.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            entity.Property(message => message.SessionId).HasColumnName("session_id").IsRequired();
+            entity.Property(message => message.Role).HasColumnName("role").IsRequired();
+            entity.Property(message => message.Content).HasColumnName("content").IsRequired();
+            entity.Property(message => message.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
+
+            entity.HasIndex(message => new { message.SessionId, message.Id });
+            entity.HasOne(message => message.Session)
+                .WithMany(session => session.Messages)
+                .HasForeignKey(message => message.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
