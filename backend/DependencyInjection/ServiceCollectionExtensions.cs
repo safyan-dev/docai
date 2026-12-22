@@ -30,6 +30,7 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ITextChunker, TokenChunker>();
         services.AddSingleton<IVectorStore, EfVectorStore>();
+        services.AddSingleton<IDocumentIngestionService, DocumentIngestionService>();
         services.AddSingleton<ISessionStore, ConversationMemory>();
         services.AddSingleton<IPromptBuilder, RagPromptBuilder>();
 
