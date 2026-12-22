@@ -94,13 +94,16 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
         db.SaveChanges();
     }
 
-    public IReadOnlyList<RetrievedChunk> Search(float[] query, int k = 4)
+    public IReadOnlyList<RetrievedChunk> Search(float[] query, int k = 4, IReadOnlyCollection<string>? documentIds = null)
     {
         using var db = dbFactory.CreateDbContext();
         var vector = new Vector(query);
 
-        var rows = db.Chunks
-            .AsNoTracking()
+        var chunks = db.Chunks.AsNoTracking();
+        if (documentIds is { Count: > 0 })
+            chunks = chunks.Where(chunk => documentIds.Contains(chunk.DocumentId));
+
+        var rows = chunks
             .Select(chunk => new
             {
                 chunk.DocumentId,

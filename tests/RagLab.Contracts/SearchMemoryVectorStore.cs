@@ -50,10 +50,11 @@ public sealed class SearchMemoryVectorStore : IVectorStore
 
     public void Remove(string docId) => documents.RemoveAll(doc => doc.Info.Id == docId);
 
-    public IReadOnlyList<RetrievedChunk> Search(float[] query, int k = 4)
+    public IReadOnlyList<RetrievedChunk> Search(float[] query, int k = 4, IReadOnlyCollection<string>? documentIds = null)
     {
         return documents
             .SelectMany(doc => doc.Chunks)
+            .Where(chunk => documentIds is not { Count: > 0 } || documentIds.Contains(chunk.DocId))
             .Select(chunk => new { Chunk = chunk, Score = Cosine(query, chunk.Vec) })
             .OrderByDescending(row => row.Score)
             .Take(k)

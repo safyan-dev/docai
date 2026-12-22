@@ -18,13 +18,14 @@ public sealed class RagPipeline(
     public async IAsyncEnumerable<RagEvent> RunAsync(
         string sessionId,
         string question,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
+        IReadOnlyCollection<string>? documentIds = null)
     {
         var stopwatch = Stopwatch.StartNew();
         var session = sessions.Get(sessionId);
 
         // 1) RETRIEVE
-        var retrieval = await retriever.RetrieveAsync(question, cancellationToken);
+        var retrieval = await retriever.RetrieveAsync(question, cancellationToken, documentIds);
         var retrievalMs = stopwatch.ElapsedMilliseconds;
 
         // 2) ASSEMBLE PROMPT
