@@ -5,6 +5,7 @@ using RagLab.DependencyInjection;
 using RagLab.Documents;
 using RagLab.Llm;
 using RagLab.Monitoring;
+using RagLab.Orchestration;
 using RagLab.Rag;
 using RagLab.Search;
 
@@ -103,7 +104,29 @@ app.MapGet("/api/runs/{runId}/events", async (string runId, HttpResponse res, Ev
 app.MapGet("/", () => Results.Redirect("/health"));
 app.MapHealthChecks("/health");
 
+app.MapPost("/api/tasks", async (CreateTaskReq body, IPlanner planner, IPlanStore store, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(body.Task))
+        return Results.BadRequest(new { error = "task is required" });
+
+    try
+    {
+        var plan = await planner.CreatePlanAsync(body.Task, body.DocumentIds, ct);
+        var record = await store.SaveAsync(plan, ct);
+        return Results.Created($"/api/tasks/{record.Id}", new { planId = record.Id, plan });
+    }
+    catch (PlannerException ex) when (ex.Kind == PlannerFailureKind.Parse)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: StatusCodes.Status502BadGateway);
+    }
+    catch (PlannerException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.Run("http://localhost:5080");
 record ChatReq(string SessionId, string Message, string[]? DocumentIds = null);
+record CreateTaskReq(string Task, string[]? DocumentIds = null);
 
 public partial class Program { }
