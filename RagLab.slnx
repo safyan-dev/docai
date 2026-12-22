@@ -1,0 +1,4 @@
+<solution>
+  <project Path="backend/RagLab.csproj" />
+  <project Path="tests/RagLab.UnitTests/RagLab.UnitTests.csproj" />
+</solution>
