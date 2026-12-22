@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/RagLab.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RagLab.Contracts/RagLab.Contracts.csproj" />
+    <Project Path="tests/RagLab.UnitTests/RagLab.UnitTests.csproj" />
+  </Folder>
+</Solution>
