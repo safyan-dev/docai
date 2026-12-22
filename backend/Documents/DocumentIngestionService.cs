@@ -1,3 +1,4 @@
+using RagLab.Guardrails;
 using RagLab.Llm;
 using RagLab.Search;
 
@@ -9,6 +10,8 @@ public sealed class DocumentIngestionService(
     IVectorStore store) : IDocumentIngestionService
 {
     const int EmbeddingBatchSize = 20;
+
+    readonly InjectionScanner injectionScanner = new();
 
     public async Task<IngestionResult> IngestAsync(IFormFile file)
     {
@@ -35,6 +38,7 @@ public sealed class DocumentIngestionService(
         var newId = Guid.NewGuid().ToString("N")[..8];
         var id = store.Add(texts.Select((text, i) => new Chunk(newId, file.FileName, i, text, vectors[i])));
 
-        return new IngestionResult(null, id, file.FileName, texts.Count);
+        var findings = injectionScanner.Scan(text);
+        return new IngestionResult(null, id, file.FileName, texts.Count) { InjectionFindings = findings };
     }
 }

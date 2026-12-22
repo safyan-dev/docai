@@ -6,6 +6,7 @@ using Pgvector.EntityFrameworkCore;
 using RagLab.Configuration;
 using RagLab.Data;
 using RagLab.Documents;
+using RagLab.Guardrails;
 using RagLab.Llm;
 using RagLab.Memory;
 using RagLab.Monitoring;
@@ -43,7 +44,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDocumentRepository>(sp => sp.GetRequiredService<IVectorStore>());
         services.AddSingleton<IVectorSearch>(sp => sp.GetRequiredService<IVectorStore>());
         services.AddSingleton<ISessionStore, DbConversationSessionStore>();
-        services.AddSingleton<IPromptBuilder, RagPromptBuilder>();
+        services.AddSingleton<IPromptBuilder>(new GuardedPromptBuilder(new RagPromptBuilder()));
 
         services.AddTransient<IConversationCompactor, LlmConversationCompactor>();
         services.AddTransient<IRetriever, DocumentRetriever>();
