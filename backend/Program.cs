@@ -44,25 +44,32 @@ app.MapGet("/api/docs/{id}/chunks", (string id, IVectorStore store) =>
     store.GetChunks(id) is { } document
         ? Results.Ok(document)
         : Results.NotFound(new { error = "Document not found" }));
-app.MapDelete("/api/docs/{id}", (string id, IVectorStore store) => { store.Remove(id); return Results.NoContent(); });
-
-app.MapPost("/api/docs", async (HttpRequest req, IEmbeddingClient embeddings, IVectorStore store, ITextChunker chunker) =>
+app.MapDelete("/api/docs/{id}", (string id, IVectorStore store) =>
 {
-    var file = (await req.ReadFormAsync()).Files.FirstOrDefault();
+    if (store.GetChunks(id) is null) return Results.NotFound(new { error = "Document not found" });
+    store.Remove(id);
+    return Results.NoContent();
+});
+
+app.MapPost("/api/docs", async (HttpRequest req, IDocumentIngestionService ingestion) =>
+{
+    IFormCollection form;
+    try
+    {
+        form = await req.ReadFormAsync();
+    }
+    catch (Exception)
+    {
+        return Results.BadRequest("No file");
+    }
+
+    var file = form.Files.FirstOrDefault();
     if (file is null) return Results.BadRequest("No file");
 
-    var extension = Path.GetExtension(file.FileName);
-    if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
-        !string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
-        return Results.BadRequest("Only .txt and .md files are supported");
+    var result = await ingestion.IngestAsync(file);
+    if (result.Error is not null) return Results.BadRequest(result.Error);
 
-    using var reader = new StreamReader(file.OpenReadStream());
-    var texts = chunker.Split(await reader.ReadToEndAsync());
-    var vectors = new List<float[]>();
-    foreach (var batch in texts.Chunk(20)) vectors.AddRange(await embeddings.EmbedAsync(batch));
-    var newId = Guid.NewGuid().ToString("N")[..8];
-    var id = store.Add(texts.Select((text, i) => new Chunk(newId, file.FileName, i, text, vectors[i])));
-    return Results.Ok(new { id, name = file.FileName, chunks = texts.Count });
+    return Results.Ok(new { id = result.Id, name = result.Name, chunks = result.ChunkCount });
 });
 
 app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pipeline, CancellationToken ct) =>
@@ -87,3 +94,5 @@ app.MapHealthChecks("/health");
 
 app.Run("http://localhost:5080");
 record ChatReq(string SessionId, string Message);
+
+public partial class Program { }
