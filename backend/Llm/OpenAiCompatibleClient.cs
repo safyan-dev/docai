@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using RagLab.Configuration;
 
@@ -7,6 +9,9 @@ namespace RagLab.Llm;
 
 public abstract class OpenAiCompatibleClient(HttpClient http, IOptions<LlmOptions> options)
 {
+    protected static readonly JsonSerializerOptions RequestJsonOptions =
+        new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
     protected LlmOptions Options => options.Value;
 
     protected async Task<HttpResponseMessage> PostAsync(
@@ -17,7 +22,7 @@ public abstract class OpenAiCompatibleClient(HttpClient http, IOptions<LlmOption
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"{Options.BaseUrl.TrimEnd('/')}/{path}")
         {
-            Content = JsonContent.Create(body)
+            Content = new StringContent(JsonSerializer.Serialize(body, RequestJsonOptions), Encoding.UTF8, "application/json")
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Options.ApiKey);
 
