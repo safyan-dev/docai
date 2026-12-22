@@ -17,6 +17,7 @@ public sealed class RagDbContext(
     public DbSet<PlanEntity> Plans => Set<PlanEntity>();
     public DbSet<RunEntity> Runs => Set<RunEntity>();
     public DbSet<AgentExecutionEntity> AgentExecutions => Set<AgentExecutionEntity>();
+    public DbSet<DeliverableEntity> Deliverables => Set<DeliverableEntity>();
 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -137,6 +138,25 @@ public sealed class RagDbContext(
             entity.HasOne(execution => execution.Run)
                 .WithMany(run => run.Executions)
                 .HasForeignKey(execution => execution.RunId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DeliverableEntity>(entity =>
+        {
+            entity.ToTable("deliverables");
+            entity.HasKey(deliverable => deliverable.Id);
+            entity.Property(deliverable => deliverable.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            entity.Property(deliverable => deliverable.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(deliverable => deliverable.Title).HasColumnName("title").IsRequired();
+            entity.Property(deliverable => deliverable.Format).HasColumnName("format").IsRequired();
+            entity.Property(deliverable => deliverable.ContentMd).HasColumnName("content_md").IsRequired();
+            entity.Property(deliverable => deliverable.ReferencesJson).HasColumnName("references_json").HasColumnType("jsonb").IsRequired();
+            entity.Property(deliverable => deliverable.CreatedAt).HasColumnName("created_at");
+
+            entity.HasIndex(deliverable => deliverable.RunId).IsUnique();
+            entity.HasOne<RunEntity>()
+                .WithMany()
+                .HasForeignKey(deliverable => deliverable.RunId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

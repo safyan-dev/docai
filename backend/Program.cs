@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Diagnostics;
 using RagLab.DependencyInjection;
@@ -267,6 +268,53 @@ app.MapPost("/api/runs/{id}/cancel", async (string id, IRunStore runs, Cancellat
             statusCode: StatusCodes.Status409Conflict);
 
     return Results.Ok(new { id, status = "cancelled" });
+});
+
+// T-20: the completed run's consolidated deliverable.
+static async Task<DeliverableRecord?> CompletedRunDeliverableAsync(string runId, IRunStore runs, IDeliverableStore deliverables, CancellationToken ct)
+{
+    var run = await runs.GetRunAsync(runId, ct);
+    if (run is null || run.Status is not RunStatus.Completed)
+        return null;
+
+    return await deliverables.GetByRunIdAsync(runId, ct);
+}
+
+app.MapGet("/api/runs/{id}/deliverable", async (string id, IRunStore runs, IDeliverableStore deliverables, CancellationToken ct) =>
+{
+    var deliverable = await CompletedRunDeliverableAsync(id, runs, deliverables, ct);
+    if (deliverable is null) return Results.NotFound(new { error = "Deliverable not found" });
+
+    var references = JsonSerializer.Deserialize<DeliverableReferences>(deliverable.ReferencesJson, json);
+    return Results.Ok(new
+    {
+        runId = deliverable.RunId,
+        title = deliverable.Title,
+        format = deliverable.Format,
+        content = deliverable.ContentMd,
+        references = references?.Sources,
+        verification = references?.Verification,
+    });
+});
+
+app.MapGet("/api/runs/{id}/deliverable/download", async (string id, IRunStore runs, IDeliverableStore deliverables, CancellationToken ct) =>
+{
+    var deliverable = await CompletedRunDeliverableAsync(id, runs, deliverables, ct);
+    if (deliverable is null) return Results.NotFound(new { error = "Deliverable not found" });
+
+    var references = JsonSerializer.Deserialize<DeliverableReferences>(deliverable.ReferencesJson, json);
+    var markdown = new StringBuilder(deliverable.ContentMd);
+    markdown.AppendLine();
+    markdown.AppendLine();
+    markdown.AppendLine("## References");
+    if (references is not null)
+        foreach (var source in references.Sources)
+        {
+            var citedBy = source.CitedBy.Count == 0 ? "never cited" : $"cited by claims {string.Join(", ", source.CitedBy)}";
+            markdown.AppendLine($"[{source.N}] {source.DocName} (chunk {source.ChunkIndex}) — {citedBy}");
+        }
+
+    return Results.Text(markdown.ToString(), "text/markdown", Encoding.UTF8);
 });
 
 app.Run("http://localhost:5080");
