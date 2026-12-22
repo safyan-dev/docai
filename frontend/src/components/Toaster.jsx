@@ -1,0 +1,13 @@
+// Toasts, moved verbatim from the old App.jsx.
+export default function Toaster({ toasts, onDismiss }) {
+  return (
+    <div className="toaster" aria-live="polite">
+      {toasts.map(t => (
+        <div className="toast" key={t.id} role="alert">
+          <span>{t.message}</span>
+          <button onClick={() => onDismiss(t.id)} aria-label="Dismiss error">✕</button>
+        </div>
+      ))}
+    </div>
+  );
+}

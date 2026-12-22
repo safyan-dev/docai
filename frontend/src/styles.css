@@ -42,4 +42,37 @@ form button{padding:0 20px;border:0;border-radius:10px;background:var(--acc);col
 .chunk-head{margin-bottom:6px;color:var(--mut);font-size:12px;font-weight:600}
 .chunk-text{margin:0;white-space:pre-wrap;word-break:break-word;font:inherit;font-size:13px;line-height:1.55}
 
+/* T-24: status/badge tokens (derive from existing vars so dark mode follows automatically) */
+:root{--ok:#16a34a;--warn:#d97706;--danger:#dc2626;--badge-bg:var(--card);--badge-fg:var(--mut)}
+@media (prefers-color-scheme:dark){:root{--ok:#22c55e;--warn:#f59e0b;--danger:#ef4444}}
+
+/* T-24: shell layout — top bar + rail + view; overrides .app height inside the column shell */
+.workspace{display:flex;flex-direction:column;height:100vh}
+.workspace .app{flex:1;min-height:0;height:auto}
+.shell-top{display:flex;align-items:center;gap:16px;padding:10px 16px;border-bottom:1px solid var(--bd)}
+.shell-top h1{margin:0;font-size:16px}
+.mode-switch{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:10px}
+.mode-switch button{padding:6px 14px;border:0;border-radius:8px;background:none;color:var(--mut);font:inherit;font-size:13px;cursor:pointer}
+.mode-switch button.active{background:var(--acc);color:#fff}
+.mode-switch button:hover:not(.active){color:var(--fg)}
+
+/* T-24: rail sections + status dots */
+.rail-sec{margin-bottom:16px}
+.rail-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rail-head h2{flex:1;margin:0;font-size:14px}
+.rail-dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+.rail-dot.ok{background:var(--ok)}
+.rail-empty{color:var(--mut);font-size:13px;margin:0;padding:4px 0}
+
+/* T-24: delegate/review placeholder shells */
+.placeholder-view{display:flex;flex-direction:column;min-height:0}
+.task-composer{display:flex;gap:8px;max-width:800px;width:100%;margin:0 auto;padding:0 16px}
+.task-composer input:disabled{opacity:.6;cursor:not-allowed}
+.task-composer button:disabled{opacity:.6;cursor:not-allowed}
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;max-width:800px;width:100%;margin:12px auto 0;padding:0 16px}
+.task-chip{padding:6px 12px;border:1px solid var(--bd);border-radius:999px;background:var(--badge-bg);color:var(--badge-fg);font-size:13px;cursor:not-allowed;opacity:.7}
+.task-list{list-style:none;margin:0;padding:0;max-width:800px;width:100%}
+.task-row{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card);border-radius:8px;margin-bottom:6px;font-size:14px}
+.task-row.active{box-shadow:inset 0 0 0 1px var(--acc)}
+
 
