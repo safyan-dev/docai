@@ -7,6 +7,7 @@ using RagLab.Data;
 using RagLab.Documents;
 using RagLab.Llm;
 using RagLab.Memory;
+using RagLab.Monitoring;
 using RagLab.Rag;
 using RagLab.Search;
 
@@ -39,6 +40,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IConversationCompactor, LlmConversationCompactor>();
         services.AddTransient<IRetriever, DocumentRetriever>();
         services.AddTransient<IRagPipeline, RagPipeline>();
+
+        services.AddSingleton<EventHub>();
 
         return services;
     }
