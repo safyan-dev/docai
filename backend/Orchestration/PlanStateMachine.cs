@@ -147,3 +147,35 @@ public static class PlanStateMachine
         }
     }
 }
+
+/// <summary>
+/// Maps between the persisted plan status enum (T-13) and the approval state machine's
+/// enum (T-12); the two are one to one by design.
+/// </summary>
+public static class PlanStatusMapper
+{
+    public static PlanApprovalRecord ToApprovalRecord(this PlanRecord record) => new(
+        Id: record.Id,
+        State: record.Status.ToApprovalState(),
+        Plan: record.Plan,
+        ApprovedBy: record.ApprovedBy,
+        ApprovedAtUtc: record.ApprovedAtUtc);
+
+    public static PlanApprovalState ToApprovalState(this PlanStatus status) => status switch
+    {
+        PlanStatus.Draft => PlanApprovalState.Draft,
+        PlanStatus.AwaitingApproval => PlanApprovalState.AwaitingApproval,
+        PlanStatus.Approved => PlanApprovalState.Approved,
+        PlanStatus.Discarded => PlanApprovalState.Discarded,
+        _ => throw new ArgumentOutOfRangeException(nameof(status), status, null),
+    };
+
+    public static PlanStatus ToPlanStatus(this PlanApprovalState state) => state switch
+    {
+        PlanApprovalState.Draft => PlanStatus.Draft,
+        PlanApprovalState.AwaitingApproval => PlanStatus.AwaitingApproval,
+        PlanApprovalState.Approved => PlanStatus.Approved,
+        PlanApprovalState.Discarded => PlanStatus.Discarded,
+        _ => throw new ArgumentOutOfRangeException(nameof(state), state, null),
+    };
+}

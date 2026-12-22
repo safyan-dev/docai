@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using RagLab.Contracts;
 using RagLab.Data;
 using RagLab.Llm;
+using RagLab.Orchestration;
 using RagLab.Search;
 using Testcontainers.PostgreSql;
 using Xunit;
@@ -62,6 +63,7 @@ public sealed class RagLabApp : IAsyncLifetime
     public MutableChatClient Chat { get; } = new();
     public FakeEmbeddingClient FakeEmbeddings { get; } = new() { DefaultVector = [1f, 0f, 0f] };
     public RecordingEmbeddingClient Embeddings { get; private set; } = null!;
+    public MutableStepExecutor StepExecutor { get; } = new();
     public HttpClient Client { get; private set; } = null!;
 
     public IServiceProvider Services => factory.Services;
@@ -82,6 +84,7 @@ public sealed class RagLabApp : IAsyncLifetime
                 {
                     services.AddSingleton<IChatClient>(Chat);
                     services.AddSingleton<IEmbeddingClient>(Embeddings);
+                    services.AddSingleton<IStepExecutor>(StepExecutor);
                 });
             });
         Client = factory.CreateClient();
@@ -95,7 +98,7 @@ public sealed class RagLabApp : IAsyncLifetime
         var dbFactory = Services.GetRequiredService<IDbContextFactory<RagDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE documents, chunks, chat_sessions, chat_messages CASCADE");
+            "TRUNCATE documents, chunks, chat_sessions, chat_messages, plans, runs, agent_executions CASCADE");
         FakeEmbeddings.Vectors.Clear();
         Embeddings.BatchSizes.Clear();
         Chat.Inner = new FakeChatClient();
@@ -106,4 +109,13 @@ public sealed class RagLabApp : IAsyncLifetime
         if (factory is not null) await factory.DisposeAsync();
         await dbContainer.DisposeAsync();
     }
+}
+
+/// <summary>Swappable step executor: tests assign <see cref="Inner"/> per scenario; defaults to the canned NoOp.</summary>
+public sealed class MutableStepExecutor : IStepExecutor
+{
+    public IStepExecutor Inner { get; set; } = new NoOpStepExecutor();
+
+    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default)
+        => Inner.ExecuteAsync(step, execution, cancellationToken);
 }
