@@ -1,13 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using RagLab.Contracts;
 using RagLab.Llm;
 using RagLab.Search;
-using Testcontainers.PostgreSql;
 
 namespace RagLab.IntegrationTests;
 
@@ -23,46 +20,13 @@ public sealed class RecordingEmbeddingClient(IEmbeddingClient inner) : IEmbeddin
     }
 }
 
-public sealed class RagLabApp : IAsyncLifetime
-{
-    readonly PostgreSqlContainer dbContainer = new PostgreSqlBuilder("pgvector/pgvector:pg17")
-        .Build();
-
-    WebApplicationFactory<Program>? factory;
-
-    public FakeChatClient Chat { get; } = new();
-    public RecordingEmbeddingClient Embeddings { get; } = new(new FakeEmbeddingClient());
-    public HttpClient Client { get; private set; } = null!;
-
-    public async Task InitializeAsync()
-    {
-        await dbContainer.StartAsync();
-        factory = new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder =>
-            {
-                builder.UseSetting("ConnectionStrings:Postgres", dbContainer.GetConnectionString());
-                builder.UseSetting("Llm:EmbeddingDimensions", "3");
-                builder.ConfigureTestServices(services =>
-                {
-                    services.AddSingleton<IChatClient>(Chat);
-                    services.AddSingleton<IEmbeddingClient>(Embeddings);
-                });
-            });
-        Client = factory.CreateClient();
-        var health = await Client.GetAsync("/health");
-        health.EnsureSuccessStatusCode();
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (factory is not null) await factory.DisposeAsync();
-        await dbContainer.DisposeAsync();
-    }
-}
-
-public sealed class UploadEndpointTests(RagLabApp app) : IClassFixture<RagLabApp>
+[Collection("Integration")]
+public sealed class UploadEndpointTests(RagLabApp app) : IAsyncLifetime
 {
     sealed record UploadResult(string Id, string Name, int Chunks);
+
+    public Task InitializeAsync() => app.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     static MultipartFormDataContent FormFileContent(string fileName, string content, string contentType = "text/plain")
     {

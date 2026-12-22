@@ -77,7 +77,7 @@ app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pip
     res.ContentType = "text/event-stream";
     try
     {
-        await foreach (var ev in pipeline.RunAsync(body.SessionId, body.Message, ct))
+        await foreach (var ev in pipeline.RunAsync(body.SessionId, body.Message, ct, body.DocumentIds))
         {
             await res.WriteAsync($"data: {JsonSerializer.Serialize((object)ev, json)}\n\n", ct);
             await res.Body.FlushAsync(ct);
@@ -93,6 +93,6 @@ app.MapGet("/", () => Results.Redirect("/health"));
 app.MapHealthChecks("/health");
 
 app.Run("http://localhost:5080");
-record ChatReq(string SessionId, string Message);
+record ChatReq(string SessionId, string Message, string[]? DocumentIds = null);
 
 public partial class Program { }
