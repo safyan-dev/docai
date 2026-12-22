@@ -66,6 +66,9 @@ public sealed class RagLabApp : IAsyncLifetime
 
     public IServiceProvider Services => factory.Services;
 
+    /// <summary>Raw connection string for the shared pgvector server (points at the app database).</summary>
+    public string PostgresConnectionString => dbContainer.GetConnectionString();
+
     public async Task InitializeAsync()
     {
         await dbContainer.StartAsync();

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pgvector.EntityFrameworkCore;
@@ -22,7 +23,12 @@ public static class ServiceCollectionExtensions
             ?? throw new InvalidOperationException("Connection string 'Postgres' is not configured.");
 
         services.AddDbContextFactory<RagDbContext>(options =>
-            options.UseNpgsql(postgresConnection, npgsql => npgsql.UseVector()));
+            options.UseNpgsql(postgresConnection, npgsql => npgsql.UseVector())
+                // The vector column size follows Llm:EmbeddingDimensions at runtime, so the
+                // model legitimately differs from the migrations snapshot whenever the
+                // configured value is not the snapshot's 768 default.
+                .ConfigureWarnings(warnings =>
+                    warnings.Ignore(RelationalEventId.PendingModelChangesWarning)));
         services.AddHostedService<DatabaseInitializer>();
 
         services.AddHttpClient<IChatClient, OpenAiCompatibleChatClient>();
