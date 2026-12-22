@@ -7,6 +7,7 @@ using RagLab.Data;
 using RagLab.Documents;
 using RagLab.Llm;
 using RagLab.Memory;
+using RagLab.Monitoring;
 using RagLab.Rag;
 using RagLab.Search;
 using RagLab.Tools;
@@ -49,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IToolRegistry>(sp => new ToolRegistry(
             sp.GetServices<ITool>(),
             sp.GetService<ILogger<ToolRegistry>>()));
+        services.AddSingleton<EventHub>();
 
         return services;
     }

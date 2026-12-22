@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using RagLab.DependencyInjection;
 using RagLab.Documents;
 using RagLab.Llm;
+using RagLab.Monitoring;
 using RagLab.Rag;
 using RagLab.Search;
 
@@ -86,6 +87,16 @@ app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pip
     catch (Exception e)
     {
         await res.WriteAsync($"data: {JsonSerializer.Serialize(new { type = "error", message = e.Message }, json)}\n\n", ct);
+    }
+});
+
+app.MapGet("/api/runs/{runId}/events", async (string runId, HttpResponse res, EventHub hub, CancellationToken ct) =>
+{
+    res.ContentType = "text/event-stream";
+    await foreach (var envelope in hub.SubscribeAsync(runId, ct))
+    {
+        await res.WriteAsync($"data: {JsonSerializer.Serialize(envelope, json)}\n\n", ct);
+        await res.Body.FlushAsync(ct);
     }
 });
 
