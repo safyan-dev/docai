@@ -74,14 +74,14 @@ These were built test-first against the same suite and were awaiting PR merge wh
 - **T-29** Trust & edge states (frontend)
 - **T-31** Red-team injection suite (behavioral, real LLM)
 - **T-32** E2E showcase scenarios (contract comparison etc.)
-- **T-33** CI workflows (`ci.yml` LLM-free per commit, `nightly.yml` eval gates)
+- ~~**T-33** CI workflows (`ci.yml` LLM-free per commit, `nightly.yml` eval gates)~~ — implemented (`.github/workflows/ci.yml` + `.github/workflows/nightly.yml`; see KI-02; red-team/scenarios wiring stubbed with TODOs pending T-31/T-32)
 
 ## 5. Known issues and technical debt
 
 | ID | Issue | Severity | Notes |
 |---|---|---|---|
 | KI-01 | **Flaky integration tests on main (timing races in worker completion):** (a) `SequentialRunTests.SequentialRun_CompletesInPlanOrder_...` — T-20's `deliverable` event races the event-sequence assertion that ends at `run.completed`; (b) `RunPersistenceTests.ApprovedPlan_RunLifecycle_...` — intermittently reads `promptTokens = 0` despite `CompleteRunAsync` writing status+tokens atomically (stale-read/claim race under test timing). Both come and go between runs; neither is caused by the DocAI rename (verified textual-only change) | Medium — intermittent CI breakers | Remediation: (a) include `deliverable` in the expected sequence (D-14 PROPOSED); (b) root-cause the read path (GET run detail) for stale reads under worker writes |
-| KI-02 | **No CI** — 249 tests run locally only; regression safety depends on agent discipline | High for multi-agent work | T-33 |
+| KI-02 | ~~**No CI**~~ **CI exists (T-33, GitHub Actions — Q-08 confirmed):** `.github/workflows/ci.yml` runs on every push/PR to main — solution build + unit tests + Testcontainers integration tests + frontend build + the offline golden-set eval gate; it never calls a real LLM (constitution §3). `.github/workflows/nightly.yml` runs off-peak (20:07 UTC) + manual dispatch — `evals-offline` (deterministic structural gate, no secret) and `evals-live` (golden `--live` eval against real Gemini behind a `GEMINI_API_KEY` repo-secret guard; eval reports uploaded as artifacts). Red-team `--redteam --live` and scenarios `--scenarios` wiring is stubbed with TODOs pending T-31/T-32; red-team zero-compliance is a hard gate once wired. **Remains (user action):** branch-protection rules (required checks, required status) cannot be configured by agents — enable them on `safyan-dev/docai` to enforce the CI lane; also add the `GEMINI_API_KEY` repo secret for the nightly live lane | High for multi-agent work | T-33 |
 | KI-03 | Planner quality unmeasured — the product's riskiest assumption (A-02) has never been tested with real tasks | High | Phase-0 spike (D-13 PROPOSED) |
 | KI-04 | Injection defenses are structural only — behavioral compliance against real Gemini untested (A-04) | High for trust claims | T-31 |
 | KI-05 | Tool-call history is not persisted at tool-call granularity (in-memory registry log + SSE events; no `tool_calls` table) — audit drill-down may not survive restarts | Medium | Architecture planned the table; never scheduled ❓ |

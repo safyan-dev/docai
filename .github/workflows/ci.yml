@@ -1,0 +1,64 @@
+# T-33 — per-commit CI. Runs on every push to and PR against main.
+# Contract (docs/project-constitution.md §3, FR-08.6): this lane NEVER calls a real
+# LLM API — no Gemini key is referenced anywhere here. LLM-dependent evaluation
+# lives in the separate nightly lane (.github/workflows/nightly.yml).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Restore runs implicitly inside the first build; no separate dotnet restore.
+      - name: Build solution
+        run: dotnet build DocAI.slnx
+
+      - name: Unit tests
+        run: dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj --no-build
+
+      # Docker is preinstalled on ubuntu-latest runners; the integration suite's
+      # Testcontainers Postgres (pgvector) works there as-is.
+      - name: Integration tests (Testcontainers Postgres)
+        run: dotnet test tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj --no-build
+
+      - name: Frontend build
+        run: npm ci && npm run build
+        working-directory: frontend
+
+      # Deterministic structural gate: hosts the real backend in-process over
+      # Testcontainers Postgres with FakeChatClient/lexical FakeEmbeddingClient —
+      # no LLM network calls (evals/DocAI.Evals/README.md). Exit 0 = all gates hold.
+      - name: Offline eval structural gate
+        run: |
+          set -o pipefail
+          mkdir -p eval-reports
+          dotnet run --project evals/DocAI.Evals -- --offline 2>&1 | tee eval-reports/offline-eval.txt
