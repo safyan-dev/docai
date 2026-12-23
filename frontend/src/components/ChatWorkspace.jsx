@@ -181,6 +181,7 @@ export default function ChatWorkspace({ ws }) {
               send={ws.send}
               stopStream={ws.stopStream}
               busy={state.busy}
+              planning={state.planning}
               uploading={state.uploading}
               planToggle={state.planToggle}
               setPlanToggle={ws.setPlanToggle}

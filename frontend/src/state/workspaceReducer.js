@@ -54,12 +54,16 @@ export function writeRailOpen(open) {
 //   docs      M-02 upload batch, one row per file
 //   assistant M-03 streaming answer (content/trace/stats), "stopped" marker
 //   system    M-08a teach | M-08b restore | M-08c error (+ Try again) | M-08d note
+//   plan      M-04 plan-proposal card (T-35; state lives in plans[msgId])
+//   run       "Run started" placeholder line (T-35); T-36 replaces its render
+//             with the live M-05 card (carries { runId, planId, planMsgId, goal })
 export const initialWorkspaceState = {
   docs: [],            // [{ id, name, chunks, uploadedAt }] — live from GET /api/docs
   sessionId: null,     // persisted localStorage id (set in initWorkspaceState)
   messages: [],        // the one session stream, in conversation order
   busy: false,         // a chat response is streaming/revealing
   uploading: false,    // a document upload batch is in flight
+  planning: false,     // a plan creation is in flight (T-35 fast path)
   input: "",           // composer value
   planToggle: false,   // "Plan a run" switch (T-34 renders it; T-35 wires the plan path)
   scope: { mode: "all", ids: [] }, // chat retrieval scope ([] = all documents)

@@ -23,6 +23,7 @@ export function useWorkspace() {
   const [state, dispatch] = useReducer(reducer, undefined, initWorkspaceState);
   const bottom = useRef();
   const sending = useRef(false);
+  const planning = useRef(false); // T-35 fast path: a plan creation is in flight
   const sendCtrl = useRef(null);
   const toastId = useRef(0);
   const toastTimers = useRef(new Map());
@@ -339,7 +340,7 @@ export function useWorkspace() {
 
   async function send(e) {
     e?.preventDefault?.();
-    if (sending.current || state.uploading) return;
+    if (sending.current || planning.current || state.uploading) return;
     const message = state.input.trim();
     if (!message) {
       dispatch({ type: "ANNOUNCE", text: "Type a message first" });
@@ -348,6 +349,12 @@ export function useWorkspace() {
     dispatch({ type: "INPUT_SET", value: "" });
     partial.current = false;
     const documentIds = state.scope.mode === "custom" ? state.scope.ids : undefined;
+    // Fast path (spec §7.4): the "Plan a run" toggle changes submit semantics —
+    // the text goes to the planner, not the chat. Toggle off = normal question.
+    if (state.planToggle) {
+      await sendPlan(message, documentIds);
+      return;
+    }
     await doSend(message, documentIds);
   }
 
@@ -719,6 +726,134 @@ export function useWorkspace() {
     }
   }
 
+  // ---- T-35 plan cards (M-04): the delegate walk, inline in the stream ------
+
+  // Fast path: "Plan a run" submit → POST /api/tasks with the current document
+  // scope, appending the M-01 task variant and the planning card to the stream.
+  // carryEdits (regenerate only): instruction edits from the superseded card,
+  // preserved where the planner reuses the same step id (best effort).
+  async function sendPlan(message, documentIds, carryEdits) {
+    if (planning.current) return;
+    planning.current = true;
+    dispatch({ type: "plan/planning", value: true });
+    const planMsgId = uid();
+    const scopeDocIds = documentIds && documentIds.length > 0 ? documentIds : null; // null = all documents
+    dispatch({
+      type: "MSG_APPENDED",
+      msgs: [
+        { id: uid(), kind: "user", text: message, task: true, at: Date.now() },
+        { id: planMsgId, kind: "plan", at: Date.now() },
+      ],
+    });
+    dispatch({ type: "plan/append", msgId: planMsgId, taskText: message, scopeDocIds, carryEdits });
+    try {
+      const body = { task: message };
+      if (scopeDocIds) body.documentIds = scopeDocIds;
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(await readApiError(res));
+      const data = await res.json();
+      dispatch({ type: "plan/ready", msgId: planMsgId, planId: data.planId, plan: data.plan });
+      announce(`Plan ready: ${data.plan?.steps?.length ?? 0} steps`);
+    } catch (err) {
+      dispatch({ type: "plan/failed", msgId: planMsgId, error: err?.message ?? String(err) });
+    } finally {
+      planning.current = false;
+      dispatch({ type: "plan/planning", value: false });
+    }
+  }
+
+  // Regenerate: re-POST /api/tasks with the same captured brief and scope. The
+  // result is a new M-04 card appended below; the old card collapses to its
+  // superseded state. The new card starts from the old card's local edits.
+  async function regeneratePlanCard(msgId) {
+    const card = state.plans[msgId];
+    if (!card || card.superseded || card.status === "submitting" || card.status === "planning") return;
+    dispatch({ type: "plan/supersede", msgId });
+    await sendPlan(card.taskText, card.scopeDocIds, card.edits);
+  }
+
+  // Approve & run: walk the plan through Draft -> awaiting_approval ->
+  // approved, then POST /api/plans/{id}/runs — the unchanged three-call gate
+  // (D-07). A 409 at submit/approve may mean the plan is already past that
+  // stage, so it is non-fatal and the run call decides; a 409 from the run
+  // itself surfaces as the card's visible approval-pending state.
+  async function approveAndRunCard(msgId) {
+    const card = state.plans[msgId];
+    if (!card?.planId || card.status !== "proposed") return;
+    dispatch({ type: "plan/approve-start", msgId });
+    try {
+      const nonFatal = async path => {
+        const res = await fetch(path, { method: "POST" });
+        if (res.ok) return;
+        const message = await readApiError(res);
+        if (res.status === 409) return message;
+        throw new Error(message);
+      };
+      await nonFatal(`/api/plans/${card.planId}/submit`);
+      await nonFatal(`/api/plans/${card.planId}/approve`);
+      announce("Plan approved");
+      const runRes = await fetch(`/api/plans/${card.planId}/runs`, { method: "POST" });
+      const submittedAt = new Date().toISOString();
+      if (!runRes.ok) {
+        const notice = `Approval is pending — ${await readApiError(runRes)}`;
+        dispatch({ type: "plan/run-result", msgId, submittedAt, runNotice: notice });
+        announce(notice);
+        return;
+      }
+      const { runId } = await runRes.json();
+      dispatch({
+        type: "plan/run-started",
+        msgId,
+        runId,
+        submittedAt,
+        // Run-start handoff (the T-36 contract, spec §7.5): a minimal
+        // kind:"run" placeholder line lands in the stream carrying the runId
+        // and the plan linkage; T-36 replaces this message's render with the
+        // live M-05 card and resolves the frozen plan/scope via
+        // state.plans[msgId] (plans keyed by message id, not run id).
+        runMsg: { id: uid(), kind: "run", runId, planId: card.planId, planMsgId: msgId, goal: card.plan?.goal ?? card.taskText, at: Date.now() },
+      });
+      announce("Run started");
+      loadRuns();
+    } catch (err) {
+      const message = err?.message ?? String(err);
+      dispatch({ type: "plan/run-result", msgId, runNotice: message });
+      announce(message);
+    }
+  }
+
+  // Discard: POST discard, the card settles discarded, and the composer
+  // refocuses with the M-08d hint note (spec §7.4).
+  async function discardPlanCard(msgId) {
+    const card = state.plans[msgId];
+    if (!card?.planId || card.superseded || card.status !== "proposed") return;
+    try {
+      const res = await fetch(`/api/plans/${card.planId}/discard`, { method: "POST" });
+      if (!res.ok) throw new Error(await readApiError(res));
+    } catch (err) {
+      // 409 (e.g. already approved): the card stays editable and says why.
+      dispatch({ type: "plan/run-result", msgId, error: err?.message ?? String(err) });
+      return;
+    }
+    dispatch({ type: "plan/discard", msgId });
+    announce("Plan discarded");
+    dispatch({
+      type: "MSG_APPENDED",
+      msgs: [{ id: uid(), kind: "system", variant: "note", text: "Plan discarded. Describe the task again, or ask another question.", at: Date.now() }],
+    });
+    document.getElementById("composer-message")?.focus();
+  }
+
+  const editPlanStep = useCallback((msgId, stepId, instruction) =>
+    dispatch({ type: "plan/edit", msgId, stepId, instruction }), []);
+  const addPlanStep = useCallback(msgId => dispatch({ type: "plan/step-add", msgId }), []);
+  const deletePlanStep = useCallback((msgId, stepId) => dispatch({ type: "plan/step-delete", msgId, stepId }), []);
+  const movePlanStep = useCallback((msgId, stepId, dir) => dispatch({ type: "plan/step-move", msgId, stepId, dir }), []);
+
   // T-27 run monitor machinery (kept for T-36). Returns the stream's
   // AbortController cleanup for the caller's effect. The snapshot-then-live
   // replay makes a reload mid-run safe: the timeline is rebuilt from the
@@ -864,6 +999,9 @@ export function useWorkspace() {
     // T-35/T-36 carry-over (not rendered by T-34; the slices stay tested):
     setDelegateTask, toggleDelegateScope, submitPlan, regeneratePlan, approveAndRun,
     editStep, addStep, deleteStep, moveStep,
+    // T-35 plan cards (M-04, inline in the stream):
+    sendPlan, regeneratePlanCard, approveAndRunCard, discardPlanCard,
+    editPlanStep, addPlanStep, deletePlanStep, movePlanStep,
     monitorRun, cancelRun, loadReviewTasks, setTaskFilter, copyDeliverable,
   };
 }
