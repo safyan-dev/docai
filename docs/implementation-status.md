@@ -1,11 +1,11 @@
 # DocAI — Implementation Status
 
-**Status:** DRAFT — verified against `main` on 2026-12-23; **test-case catalog complete: T-01..T-33 all merged.**
+**Status:** DRAFT — verified against `main` on 2026-12-23; test-case catalog complete: T-01..T-33 all merged. T-34 (chat-first shell, D-20) merged to its branch, pending PR; T-35..T-37 follow.
 **Suite state:** 337 unit tests + 67 integration tests (404 total), all green on `main`; frontend `npm run build` green; offline eval gates green (golden set 18/18, scenarios 3/3 with 31/31 structural checks).
 
 ## 1. How to read this document
 
-This is the living inventory of what is built. BMAD agents update §3–§5 as they complete work. Test cases are T-01..T-33 from the approved MVP plan; **33 of 33 are merged** (T-00 scaffolding included).
+This is the living inventory of what is built. BMAD agents update §3–§5 as they complete work. Test cases are T-01..T-33 from the approved MVP plan; **33 of 33 are merged** (T-00 scaffolding included). T-34+ are the D-20 chat-first cases specified in `docs/ux-spec-chat-first.md` §14.
 
 ## 2. Implemented and working (verified)
 
@@ -66,13 +66,30 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 | T-28 | Review: task list with status filters, Timeline/Findings tabs, verification badges (✓/○/⚡) + evidence chips → chunk drawer, deliverable viewer with provenance header, MD export + copy-to-clipboard | `frontend/src/components/ReviewView.jsx` |
 | T-29 | Trust edge states: failed-run reason at L1 + raw output at L2, red/amber rail dots, frozen-plan edit guard with guidance, >20-doc scope warning (non-blocking), "Task not found" empty state | `frontend/src/components/ReviewView.jsx`, `DelegateView.jsx`, `LeftRail.jsx` |
 
+### Chat-first surface (D-20 pivot, spec `docs/ux-spec-chat-first.md` §14)
+
+| Test case | What it proved | Key files |
+|---|---|---|
+| T-34 | Chat-first shell: single `#/` route (legacy hashes redirect), one `session.messages` stream, M-01/M-02/M-03/M-08a-d, composer (scope popover, `Plan a run` toggle render, Enter/Cmd+Enter/Shift+Enter, paste), multi-file drop onto chat+composer with per-file `queued→processing→ready/failed` two-phase statuses and exact backend error copy, Stop (abort, partial kept with "stopped" marker), rail (Documents with status dots + Runs, collapsible, persisted), sessionId persisted in localStorage and verified reaching `POST /api/chat`, §10 token layer in styles.css, a11y floor (skip link, focus-visible, live regions, 44px targets, dot+word statuses). Also fixed a pre-existing DRAWER_OPEN duplicate-key bug that had made the evidence drawer unopenable on `main`. Delegate/Review views deleted; their reducer slices and derivations kept verbatim for T-35/T-36. `Plan a run` toggle-on submit currently sends as a plain question (plan path is T-35 — documented limitation) | `frontend/src/components/{ChatWorkspace,Composer,DocumentMessage,AnswerMessage,EvidenceDrawer,LeftRail,Icons,Timestamp}.jsx`, `frontend/src/state/{workspaceReducer.js,useWorkspace.js}`, `frontend/src/styles.css`, `frontend/src/App.jsx` |
+
 ## 3. In flight — completed by agents but NOT merged (preserved)
 
 **None.** All in-flight branches were reconciled with the DocAI rename and merged (D-15 executed 2026-12-22): T-17, T-25, T-26.
 
+### 3.1 Chat-first redesign (D-20) — spec defined, pending
+
+Per D-20 (confirmed 2026-12-23), the frontend pivots to a chat-first single-session surface. The design spec is **written and approved as the design source of truth**: `docs/ux-spec-chat-first.md` (message-type inventory M-01..M-08, IA, interaction/a11y spec, OKLCH token system) plus the design constitution `.commandcode/design/brief.md`; journeys rewritten in `docs/user-journeys.md`. The following test cases are **defined by that spec and pending** (not started):
+
+| Test case | Scope (from spec §14) | Status |
+|---|---|---|
+| T-34 | Chat-first shell: single-route `#/` chat stream, composer + drop zones, M-01/M-02/M-03/M-08, rail rework, persisted sessionId, legacy-hash redirect, Stop-on-stream | Pending |
+| T-35 | Plan-proposal card M-04 inline: editable steps, approval-gate walk, regenerate→supersede, discard, `Plan a run` toggle + intent fast path | Pending |
+| T-36 | Live run progress card M-05: full run-SSE consumption incl. `run.cancelled`, L0/L1/L2 levels, two-step cancel, failure/cancel states, restore reattachment, live-region announcements | Pending |
+| T-37 | Deliverable card M-06 + token system (OKLCH, hue 155) + accessibility floor; replaces the 9 measured contrast FAILs and the indigo/pill reflexes from the baseline audit (spec §13) | Pending |
+
 ## 4. Not started
 
-**None.** The test-case catalog T-01..T-33 is complete (T-23 rollups merged via PR #28; T-27/T-28/T-29 via #25/#29/#32; T-31/T-32/T-33 via #33/#34/#31). New work enters as new test cases per the constitution.
+**None** in the original catalog. T-01..T-33 are complete (T-23 rollups merged via PR #28; T-27/T-28/T-29 via #25/#29/#32; T-31/T-32/T-33 via #33/#34/#31). New work enters as new test cases per the constitution: **T-34..T-37 (chat-first redesign, D-20) are now defined by `docs/ux-spec-chat-first.md` §14 and pending — see §3.1.**
 
 ## 5. Known issues and technical debt
 
