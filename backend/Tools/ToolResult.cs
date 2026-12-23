@@ -1,4 +1,4 @@
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>Stable error codes surfaced in <see cref="ToolResult"/> failures.</summary>
 public static class ToolErrorCodes

@@ -28,7 +28,7 @@ export default function DelegateView({ ws }) {
 
   return (
     <div className="placeholder-view">
-      <div className="chat-header"><span>Delegate a task to RAGLab</span></div>
+      <div className="chat-header"><span>Delegate a task to DocAI</span></div>
       <div className="msgs">
         <p className="delegate-helper">
           You describe the outcome. RAGLab plans how to get there — you approve before anything runs.

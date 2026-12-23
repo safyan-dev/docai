@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>
 /// In-memory tool registry: resolves tools by name, enforces a per-caller

@@ -1,7 +1,7 @@
-using RagLab.Llm;
-using RagLab.Memory;
+using DocAI.Llm;
+using DocAI.Memory;
 
-namespace RagLab.Rag;
+namespace DocAI.Rag;
 
 public interface IPromptBuilder
 {

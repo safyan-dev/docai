@@ -2,9 +2,9 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using RagLab.Configuration;
+using DocAI.Configuration;
 
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public sealed class OpenAiCompatibleChatClient(HttpClient http, IOptions<LlmOptions> options)
     : OpenAiCompatibleClient(http, options), IChatClient

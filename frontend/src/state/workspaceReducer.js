@@ -135,9 +135,14 @@ export function reducer(state, action) {
     case "DOC_REMOVED": {
       const chats = { ...state.chats };
       delete chats[action.docId];
+      // Drop the removed doc from the ask scope; an empty custom scope
+      // collapses back to "All documents".
+      const ids = state.askScope.ids.filter(id => id !== action.docId);
+      const askScope = ids.length ? { mode: "custom", ids } : { mode: "all", ids: [] };
       return {
         ...state,
         chats,
+        askScope,
         activeDocId: state.activeDocId === action.docId ? null : state.activeDocId,
         drawer:
           state.drawer?.type === "chunks" && state.drawer.payload.id === action.docId

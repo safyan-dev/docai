@@ -1,4 +1,4 @@
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Lifecycle states of a persisted plan, mirroring <see cref="PlanApprovalState"/> one to one.

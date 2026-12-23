@@ -1,6 +1,6 @@
 using Pgvector;
 
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 public sealed class ChunkEntity
 {

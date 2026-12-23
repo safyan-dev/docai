@@ -1,4 +1,4 @@
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public sealed record ChatUsage(int PromptTokens, int CompletionTokens, int TotalTokens);
 

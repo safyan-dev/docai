@@ -1,4 +1,4 @@
-namespace RagLab.Configuration;
+namespace DocAI.Configuration;
 
 public sealed class LlmOptions
 {

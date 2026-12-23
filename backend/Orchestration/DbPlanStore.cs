@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using RagLab.Data;
+using DocAI.Data;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>Postgres-backed plan persistence: the plan document is stored as JSONB.</summary>
 public sealed class DbPlanStore(IDbContextFactory<RagDbContext> dbFactory) : IPlanStore

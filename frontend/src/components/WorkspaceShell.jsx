@@ -18,7 +18,7 @@ export default function WorkspaceShell({ ws }) {
   return (
     <div className="workspace">
       <header className="shell-top">
-        <h1>RAGLab</h1>
+        <h1>DocAI</h1>
         <nav className="mode-switch" aria-label="Workspace mode">
           {MODES.map(m => (
             <button
@@ -52,6 +52,11 @@ export default function WorkspaceShell({ ws }) {
               : <ChatView
                   activeDoc={ws.activeDoc}
                   activeDocId={state.activeDocId}
+                  docs={state.docs}
+                  scope={state.askScope}
+                  toggleScopeDoc={ws.toggleScopeDoc}
+                  setScopeAll={ws.setScopeAll}
+                  openEvidence={ws.openEvidence}
                   msgs={ws.msgs}
                   busy={state.busy}
                   input={state.input}

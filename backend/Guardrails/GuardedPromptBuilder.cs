@@ -1,8 +1,8 @@
-using RagLab.Llm;
-using RagLab.Memory;
-using RagLab.Rag;
+using DocAI.Llm;
+using DocAI.Memory;
+using DocAI.Rag;
 
-namespace RagLab.Guardrails;
+namespace DocAI.Guardrails;
 
 /// <summary>
 /// T-22: data-fencing prompt builder. Wraps <see cref="RagPromptBuilder"/> and rewrites only

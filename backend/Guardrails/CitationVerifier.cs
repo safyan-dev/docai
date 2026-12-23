@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace RagLab.Guardrails;
+namespace DocAI.Guardrails;
 
 /// <summary>
 /// Aggregated result of citation verification: the labeled claims plus counts per label.
