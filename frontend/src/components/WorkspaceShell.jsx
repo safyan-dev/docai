@@ -32,12 +32,14 @@ export default function WorkspaceShell({ ws }) {
         </nav>
       </header>
       <div className="app">
+        {/* T-29: the rail Tasks section mirrors the runs the Review task list
+            loaded, so run status dots are visible from any mode. */}
         <LeftRail
           docs={state.docs}
           activeDocId={state.activeDocId}
           busy={state.busy}
           uploading={state.uploading}
-          tasks={state.tasks}
+          tasks={state.review.tasks}
           deliverables={state.deliverables}
           upload={ws.upload}
           selectDoc={ws.selectDoc}
