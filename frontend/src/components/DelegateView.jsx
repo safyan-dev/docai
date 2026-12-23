@@ -21,6 +21,13 @@ export default function DelegateView({ ws }) {
   const steps = plan?.steps ?? [];
   const docNames = Object.fromEntries(state.docs.map(d => [d.id, d.name]));
   const submitting = delegate.status === "submitting";
+  // T-29 edge case: a run request has been made for this plan — the plan is
+  // (or will be) approved server-side and immutable. Card edits freeze here
+  // too so there is no silent edit path; changing the task means cancelling
+  // the run and re-describing it.
+  const frozen = plan != null && delegate.submittedAt != null;
+  // T-29 edge case: non-blocking scope-size warning (empty scope = all docs).
+  const scopeCount = delegate.scope.length > 0 ? delegate.scope.length : state.docs.length;
 
   const submit = e => {
     e.preventDefault();
@@ -34,6 +41,12 @@ export default function DelegateView({ ws }) {
         <p className="delegate-helper">
           You describe the outcome. RAGLab plans how to get there — you approve before anything runs.
         </p>
+
+        {scopeCount > 20 && (
+          <div className="delegate-notice" role="note">
+            This reads {scopeCount} documents — consider narrowing the scope.
+          </div>
+        )}
 
         <form className="delegate-composer" onSubmit={submit}>
           <textarea
@@ -90,12 +103,24 @@ export default function DelegateView({ ws }) {
             </div>
 
             <div className="delegate-actions">
-              <button type="button" className="delegate-primary" disabled={submitting} onClick={ws.approveAndRun}>
+              <button type="button" className="delegate-primary" disabled={submitting || frozen} onClick={ws.approveAndRun}>
                 Approve &amp; run
               </button>
-              <button type="button" disabled={submitting} onClick={ws.regeneratePlan}>Regenerate plan</button>
-              <button type="button" disabled={submitting} onClick={ws.addStep}>Add step</button>
+              <button type="button" disabled={submitting || frozen} onClick={ws.regeneratePlan}>Regenerate plan</button>
+              <button type="button" disabled={submitting || frozen} onClick={ws.addStep}>Add step</button>
             </div>
+
+            {frozen && (
+              <div className="delegate-notice delegate-frozen-notice" role="note">
+                <b>Plan is approved — cancel the run and re-describe the task to change it</b>
+                {delegate.runId && (
+                  <button type="button" className="delegate-frozen-cancel"
+                    onClick={() => { location.hash = `#/review/${encodeURIComponent(delegate.runId)}`; }}>
+                    Open the run in Review to cancel it
+                  </button>
+                )}
+              </div>
+            )}
 
             {delegate.submittedAt && (
               <div className="delegate-frozen">
@@ -117,11 +142,12 @@ export default function DelegateView({ ws }) {
                     <span className="delegate-step-num">{i + 1}</span>
                     <b>{step.title}</b>
                     <span className="delegate-agent">{AGENT_LABELS[step.agent] ?? "Assistant"}</span>
-                    <button type="button" className="delegate-icon" disabled={i === 0}
+                    <button type="button" className="delegate-icon" disabled={frozen || i === 0}
                       aria-label={`Move "${step.title}" up`} onClick={() => ws.moveStep(step.id, -1)}>↑</button>
-                    <button type="button" className="delegate-icon" disabled={i === steps.length - 1}
+                    <button type="button" className="delegate-icon" disabled={frozen || i === steps.length - 1}
                       aria-label={`Move "${step.title}" down`} onClick={() => ws.moveStep(step.id, 1)}>↓</button>
                     <button type="button" className="delegate-icon delegate-delete"
+                      disabled={frozen}
                       aria-label={`Delete "${step.title}"`} onClick={() => ws.deleteStep(step.id)}>✕</button>
                   </div>
                   {deps.length > 0 && <div className="delegate-meta">{deps.join(" · ")}</div>}
@@ -133,6 +159,7 @@ export default function DelegateView({ ws }) {
                     <textarea
                       value={instruction}
                       rows={2}
+                      disabled={frozen}
                       onChange={e => ws.editStep(step.id, e.target.value)}
                       aria-label={`Instruction for "${step.title}"`}
                     />

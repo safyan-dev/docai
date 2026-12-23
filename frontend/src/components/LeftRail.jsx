@@ -1,5 +1,5 @@
-// Left rail: Documents (live), Tasks and Deliverables (placeholder sections
-// this case — real wiring arrives in T-26/T-28). Doc rows moved verbatim.
+// Left rail: Documents (live), Tasks (T-29: runs with trust-state dots —
+// failed red, cancelled amber) and Deliverables (placeholder this case).
 export default function LeftRail({ docs, activeDocId, busy, uploading, tasks, deliverables, upload, selectDoc, removeDoc, inspectDoc }) {
   return (
     <aside>
@@ -26,7 +26,17 @@ export default function LeftRail({ docs, activeDocId, busy, uploading, tasks, de
         </div>
         {tasks.length === 0
           ? <p className="rail-empty">No tasks yet.</p>
-          : tasks.map(t => <div className="doc" key={t.id}>{t.name ?? t.id}</div>)}
+          : tasks.map(t => (
+            <div className="doc" key={t.id}>
+              {/* T-29 trust dots: failed = red, cancelled = amber (warn),
+                  anything else stays muted. */}
+              <span
+                className={"rail-dot" + (t.status === "failed" ? " danger" : t.status === "cancelled" ? "" : " idle")}
+                aria-hidden="true"
+              />
+              {t.planId ? `Task ${t.planId.slice(0, 8)}` : t.id.slice(0, 8)}
+            </div>
+          ))}
       </div>
       <div className="rail-sec">
         <div className="rail-head">

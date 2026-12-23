@@ -44,6 +44,11 @@ function StepRow({ row, index, now }) {
   const capability = AGENT_LABELS[row.agent] ?? (row.agent ? "Assistant" : null);
   const title = row.instruction || `Step ${index + 1}`;
   const output = row.output ?? "";
+  // T-29: a failed step's persisted output IS the error (StepRunner stores
+  // result.Error in the execution row), so the first line doubles as the L1
+  // reason next to the status text; the full raw output stays L2 (expandable).
+  const reason = row.status === "failed" && output
+    ? output.split("\n")[0].slice(0, 140) : null;
 
   return (
     <li className={"monitor-row" + (running ? " running" : "")}>
@@ -62,16 +67,17 @@ function StepRow({ row, index, now }) {
         </div>
         <div className="monitor-meta">
           <span className={"monitor-status " + cls}>{STATUS_LABELS[row.status] ?? row.status}</span>
+          {reason && <span className="monitor-reason" title={output}>{reason}</span>}
           {row.promptTokens > 0 || row.completionTokens > 0
             ? <span>{row.promptTokens + row.completionTokens} tok</span> : null}
           {output && (
             <button type="button" className="monitor-expand" aria-expanded={expanded}
               onClick={() => setExpanded(e => !e)}>
-              {expanded ? "Hide output" : "Show output"}
+              {expanded ? "Hide output" : row.status === "failed" ? "Show raw output" : "Show output"}
             </button>
           )}
         </div>
-        {output && !expanded && (
+        {output && !expanded && row.status !== "failed" && (
           <p className="monitor-preview">{output.length > 220 ? output.slice(0, 220).trimEnd() + "…" : output}</p>
         )}
         {output && expanded && (
@@ -340,6 +346,23 @@ function RunMonitor({ ws, runId, review }) {
       ws.cancelRun(runId);
     }
   };
+
+  // T-29: a stale/unknown deep link must not hang on the "Waiting for the
+  // first step event…" restore state — say so, and offer the way back.
+  if (review.notFound) {
+    return (
+      <div className="placeholder-view">
+        <div className="chat-header"><span>Review</span><b>run {runId.slice(0, 8)}</b></div>
+        <div className="msgs">
+          <div className="review-empty" role="note">
+            <b>Task not found</b>
+            <p>No run with id {runId.slice(0, 8)}… — the deep link may be stale or the task no longer exists.</p>
+            <button type="button" onClick={() => { location.hash = "#/review"; }}>Back to tasks</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="placeholder-view">
