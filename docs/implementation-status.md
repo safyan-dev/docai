@@ -1,11 +1,11 @@
 # DocAI — Implementation Status
 
-**Status:** DRAFT — verified against `main` on 2026-12-23; **test-case catalog complete: T-01..T-33 all merged.**
+**Status:** DRAFT — verified against `main` on 2026-12-23; test-case catalog complete: T-01..T-33 all merged. T-34 (chat-first shell, D-20) merged to its branch, pending PR; T-35..T-37 follow.
 **Suite state:** 337 unit tests + 67 integration tests (404 total), all green on `main`; frontend `npm run build` green; offline eval gates green (golden set 18/18, scenarios 3/3 with 31/31 structural checks).
 
 ## 1. How to read this document
 
-This is the living inventory of what is built. BMAD agents update §3–§5 as they complete work. Test cases are T-01..T-33 from the approved MVP plan; **33 of 33 are merged** (T-00 scaffolding included).
+This is the living inventory of what is built. BMAD agents update §3–§5 as they complete work. Test cases are T-01..T-33 from the approved MVP plan; **33 of 33 are merged** (T-00 scaffolding included). T-34+ are the D-20 chat-first cases specified in `docs/ux-spec-chat-first.md` §14.
 
 ## 2. Implemented and working (verified)
 
@@ -65,6 +65,12 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 | T-27 | Run monitor: live SSE per-step timeline (statuses, elapsed, retries), progress + token counts at L0, activity feed, Cancel, completion → deliverable panel, reload-restore from snapshot | `frontend/src/components/ReviewView.jsx` |
 | T-28 | Review: task list with status filters, Timeline/Findings tabs, verification badges (✓/○/⚡) + evidence chips → chunk drawer, deliverable viewer with provenance header, MD export + copy-to-clipboard | `frontend/src/components/ReviewView.jsx` |
 | T-29 | Trust edge states: failed-run reason at L1 + raw output at L2, red/amber rail dots, frozen-plan edit guard with guidance, >20-doc scope warning (non-blocking), "Task not found" empty state | `frontend/src/components/ReviewView.jsx`, `DelegateView.jsx`, `LeftRail.jsx` |
+
+### Chat-first surface (D-20 pivot, spec `docs/ux-spec-chat-first.md` §14)
+
+| Test case | What it proved | Key files |
+|---|---|---|
+| T-34 | Chat-first shell: single `#/` route (legacy hashes redirect), one `session.messages` stream, M-01/M-02/M-03/M-08a-d, composer (scope popover, `Plan a run` toggle render, Enter/Cmd+Enter/Shift+Enter, paste), multi-file drop onto chat+composer with per-file `queued→processing→ready/failed` two-phase statuses and exact backend error copy, Stop (abort, partial kept with "stopped" marker), rail (Documents with status dots + Runs, collapsible, persisted), sessionId persisted in localStorage and verified reaching `POST /api/chat`, §10 token layer in styles.css, a11y floor (skip link, focus-visible, live regions, 44px targets, dot+word statuses). Also fixed a pre-existing DRAWER_OPEN duplicate-key bug that had made the evidence drawer unopenable on `main`. Delegate/Review views deleted; their reducer slices and derivations kept verbatim for T-35/T-36. `Plan a run` toggle-on submit currently sends as a plain question (plan path is T-35 — documented limitation) | `frontend/src/components/{ChatWorkspace,Composer,DocumentMessage,AnswerMessage,EvidenceDrawer,LeftRail,Icons,Timestamp}.jsx`, `frontend/src/state/{workspaceReducer.js,useWorkspace.js}`, `frontend/src/styles.css`, `frontend/src/App.jsx` |
 
 ## 3. In flight — completed by agents but NOT merged (preserved)
 

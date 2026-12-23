@@ -1,7 +1,7 @@
 import { useWorkspace } from "./state/useWorkspace.js";
-import WorkspaceShell from "./components/WorkspaceShell.jsx";
+import ChatWorkspace from "./components/ChatWorkspace.jsx";
 
 export default function App() {
   const ws = useWorkspace();
-  return <WorkspaceShell ws={ws} />;
+  return <ChatWorkspace ws={ws} />;
 }
