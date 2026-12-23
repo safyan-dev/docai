@@ -82,7 +82,7 @@ These were built test-first against the same suite and were awaiting PR merge wh
 | KI-08 | Frontend Review/Delegate views are placeholders (T-24); chats lost on reload still true client-side (server persistence exists, rehydration not wired) | Medium | T-25/26 in-flight; T-27..29 pending |
 | KI-09 | `docs/` did not exist until this documentation phase — agents operated from conversation memory + the plan file | Process debt | This artifact set is the fix |
 | KI-10 | Migration snapshot contains `MigrationEmbeddingDimensions.cs` helper (dimension juggling from early test setup) — worth review when PDF/DOCX or schema changes resume | Low | Cosmetic |
-| KI-11 | **DocAI rename asymmetry:** the three in-flight branches (T-17/T-25/T-26) still carry `RagLab.*` namespaces and `RagLab.slnx` references; merging them needs a mechanical namespace reconciliation first (D-15 note). The GitHub remote remains `safyan-dev/rag-lab` — renaming it is a user action on GitHub and would update the git URL automatically with redirects. | Low | Decision D-16 |
+| KI-11 | **DocAI rename asymmetry:** the three in-flight branches (T-17/T-25/T-26) still carry `RagLab.*` namespaces and `RagLab.slnx` references; merging them needs a mechanical namespace reconciliation first (D-15 note). GitHub repository is now `safyan-dev/docai` (remote updated 2026-12-22). | Low | Decision D-16 |
 
 ## 6. Contradictions with product requirements
 
