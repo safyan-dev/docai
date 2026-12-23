@@ -1,60 +1,82 @@
-/* DocAI styles — T-34. Token system per docs/ux-spec-chat-first.md §10:
-   OKLCH hue-155 "ledger green", tinted neutrals (Whisper commitment), type
-   scale, 1-4-9 spacing, radii 4/8/12, motion tokens. T-37 finishes the full
-   wiring pass; every value below comes from the spec tables. */
+/* DocAI styles — T-34. Token system per frontend/design.md (D-21, owner
+   direction 2026-12-23 — supersedes the spec §10 ledger-green values):
+   Databricks-red primary on white, navy/ink darks against warm-paper/stone
+   surfaces, DM Sans + DM Mono, square controls (pill/dot exceptions),
+   navy-tinted shadows, 8px spacing base. The a11y floor (focus-visible,
+   44px targets, tinted-bg + dark-text badges, color never alone, reduced
+   motion) is unchanged and enforced on top of these values. */
 
 :root {
-  /* Color — light (§10.1) */
-  --canvas: oklch(0.975 0.005 155);
-  --surface: oklch(0.995 0.003 155);
-  --surface-tint: oklch(0.945 0.015 155);
-  --ink: oklch(0.27 0.018 155);
-  --ink-2: oklch(0.42 0.018 155);
-  --ink-3: oklch(0.51 0.020 155);
-  --line: oklch(0.90 0.008 155);
-  --line-strong: oklch(0.82 0.015 155);
-  --accent: oklch(0.45 0.085 155);
-  --accent-ink: oklch(0.985 0.008 155);
-  --accent-soft: oklch(0.94 0.030 155);
-  --ok: oklch(0.42 0.100 152);
-  --ok-bg: oklch(0.955 0.035 152);
-  --warn: oklch(0.44 0.110 70);
-  --warn-bg: oklch(0.960 0.045 85);
-  --danger: oklch(0.50 0.150 25);
-  --danger-bg: oklch(0.960 0.025 25);
-  --focus-ring: var(--accent);
+  /* Color — light (design.md §Colors) */
+  --canvas: #ffffff;            /* page, nav, cards, inputs */
+  --surface: #ffffff;           /* raised: composer field, rows, toast */
+  --surface-tint: #f9f7f4;      /* warm paper: rows, chips, feed */
+  --surface-stone: #eeede9;     /* stone: rail band */
+  --surface-ice: #edf2f8;       /* ice: user message panel, state badge bg */
+  --ink: #1b3139;               /* text on light */
+  --ink-2: #5a6f77;             /* ink muted: secondary text */
+  --ink-3: #5a6f77;             /* muted meta (≥4.5:1 on its backgrounds) */
+  --ink-subtle: #90a5b1;        /* decorative text, borders on dark */
+  --ink-pale: #c4ccd6;          /* secondary text on dark */
+  --line: #dce0e2;              /* hairline: card borders, dividers */
+  --line-strong: #86989e;       /* input borders, drop veil */
+  --accent: #eb1600;            /* Databricks red: the one primary action */
+  --accent-ink: #ffffff;        /* on primary */
+  --accent-soft: #edf2f8;       /* selected/active tint bg */
+  --ok: #00875c;                /* success green: ready/succeeded */
+  --ok-bg: #9ed6c4;             /* mint: success badge bg */
+  --warn: #016bc1;              /* in-flight/running: informational blue */
+  --warn-bg: #edf2f8;           /* ice: in-flight badge bg */
+  --danger: #bd2b26;            /* failed/conflicting: dark red as text */
+  --danger-bg: #edf2f8;         /* ice: failure badge bg */
+  --link: #016bc1;              /* text links */
+  --focus-ring: #016bc1;        /* focus ring: the interactive color */
 
-  /* Type (§10.2) */
-  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --text-body-size: 15px;
-  --text-body-lh: 1.6;
-  --text-meta-size: 12.5px;
-  --text-meta-lh: 1.4;
-  --text-label-size: 11px;
-  --text-label-lh: 1.3;
-  --text-title-size: 16px;
-  --text-title-lh: 1.35;
-  --text-stream-title-size: 21px;
-  --text-stream-title-lh: 1.3;
-  --font-mono-size: 13px;
+  /* Navy family (design.md §Surface darks + §Semantic) */
+  --navy-deep: #0b2026;
+  --navy-card: #162a31;
+  --navy-pill: #21353b;
+  --navy-panel: #143d4a;
+  --navy-teal: #1b5162;
+  --coral: #ff5f46;
+  --coral-soft: #ff9e94;
+  --brand-red: #ff3621;
+  --mint: #9ed6c4;
+  --link-on-dark: #8acaff;
 
-  /* Spacing — the 1-4-9 rhythm (§10.3) */
+  /* Type (design.md §Typography: DM Sans + DM Mono) */
+  --font-ui: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --text-body-size: 16px;
+  --text-body-lh: 1.5;
+  --text-meta-size: 12px;
+  --text-meta-lh: 1.66;
+  --text-label-size: 12px;
+  --text-label-lh: 1.25;
+  --text-title-size: 20px;
+  --text-title-lh: 1.4;
+  --text-stream-title-size: 28px;
+  --text-stream-title-lh: 1.28;
+  --font-mono-size: 14px;
+
+  /* Spacing — 8px base (design.md §Layout) */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
   --sp-4: 16px;
   --sp-6: 24px;
-  --sp-9: 36px;
-  --sp-18: 72px;
+  --sp-9: 32px;
+  --sp-18: 80px;
 
-  /* Radius and elevation (§10.4) */
-  --r-ctl: 4px;
-  --r-panel: 8px;
-  --r-card: 12px;
-  --shadow-drawer: 0 0 0 1px var(--line), -8px 0 24px oklch(0.2 0.02 155 / 0.12);
+  /* Radius — square controls; rounding only where the shape is the control
+     (switch track, dots, spinner) per design.md §Shapes */
+  --r-ctl: 0px;
+  --r-panel: 0px;
+  --r-card: 0px;
+  --shadow-1: 0 4px 15px rgba(27, 49, 57, 0.13);
+  --shadow-drawer: 0 0 0 1px var(--line), -8px 0 24px rgba(27, 49, 57, 0.13);
 
-  /* Motion (§10.6) */
+  /* Motion (unchanged roles; values kept) */
   --dur-instant: 80ms;
   --dur-fast: 150ms;
   --dur-move: 250ms;
@@ -66,23 +88,31 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: oklch(0.17 0.008 155);
-    --surface: oklch(0.215 0.010 155);
-    --surface-tint: oklch(0.26 0.018 155);
-    --ink: oklch(0.93 0.010 155);
-    --ink-2: oklch(0.80 0.012 155);
-    --ink-3: oklch(0.68 0.015 155);
-    --line: oklch(0.31 0.015 155);
-    --line-strong: oklch(0.40 0.020 155);
-    --accent: oklch(0.75 0.100 155);
-    --accent-ink: oklch(0.20 0.030 155);
-    --accent-soft: oklch(0.30 0.045 155);
-    --ok: oklch(0.80 0.100 152);
-    --ok-bg: oklch(0.28 0.040 152);
-    --warn: oklch(0.82 0.100 80);
-    --warn-bg: oklch(0.30 0.045 80);
-    --danger: oklch(0.72 0.120 25);
-    --danger-bg: oklch(0.28 0.040 25);
+    /* Authored from the navy family, not an inversion: navy-deep canvas,
+       navy-card surfaces, on-primary text, coral accent. */
+    --canvas: #0b2026;
+    --surface: #162a31;
+    --surface-tint: #21353b;
+    --surface-stone: #143d4a;
+    --surface-ice: #143d4a;
+    --ink: #ffffff;
+    --ink-2: #c4ccd6;
+    --ink-3: #90a5b1;
+    --ink-subtle: #90a5b1;
+    --ink-pale: #c4ccd6;
+    --line: #143d4a;
+    --line-strong: #1b5162;
+    --accent: #ff5f46;          /* coral: the accent on dark bands */
+    --accent-ink: #0b2026;
+    --accent-soft: #143d4a;
+    --ok: #9ed6c4;
+    --ok-bg: #143d4a;
+    --warn: #8acaff;
+    --warn-bg: #143d4a;
+    --danger: #ff9e94;
+    --danger-bg: #143d4a;
+    --link: #8acaff;
+    --focus-ring: #8acaff;
   }
 }
 
@@ -185,7 +215,7 @@ button { font-family: inherit; }
   width: 280px;
   flex: none;
   border-right: 1px solid var(--line);
-  background: var(--surface);
+  background: var(--surface-stone);
 }
 .rail-scroll { padding: var(--sp-4); overflow: auto; height: 100%; }
 .rail-sec { margin-bottom: var(--sp-6); }
@@ -497,7 +527,7 @@ button { font-family: inherit; }
   padding: 0;
   border: 0;
   background: none;
-  color: var(--accent);
+  color: var(--link);
   font: inherit;
   font-size: var(--text-meta-size);
   text-decoration: underline;
@@ -564,7 +594,7 @@ button { font-family: inherit; }
 .btn-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid oklch(0 0 0 / 0.25);
+  border: 2px solid rgba(27, 49, 57, 0.25);
   border-top-color: currentColor;
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
@@ -609,7 +639,7 @@ button { font-family: inherit; }
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-panel);
-  box-shadow: 0 4px 16px oklch(0.2 0.02 155 / 0.10);
+  box-shadow: var(--shadow-1);
   display: flex;
   flex-direction: column;
   gap: var(--sp-1);
@@ -706,7 +736,7 @@ button { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: oklch(0.45 0.085 155 / 0.04);
+  background: rgba(235, 22, 0, 0.04);
   border: 2px dashed var(--line-strong);
   border-radius: var(--r-card);
   pointer-events: none;
@@ -761,7 +791,7 @@ button { font-family: inherit; }
   z-index: 60;
   display: flex;
   justify-content: flex-end;
-  background: oklch(0.2 0.02 155 / 0.35);
+  background: rgba(27, 49, 57, 0.45);
 }
 .drawer {
   width: min(480px, 100%);
@@ -874,7 +904,7 @@ button { font-family: inherit; }
     inset-inline-start: 0;
     z-index: 50;
     width: 280px;
-    box-shadow: 4px 0 16px oklch(0.2 0.02 155 / 0.12);
+    box-shadow: 4px 0 16px rgba(27, 49, 57, 0.13);
   }
 }
 
