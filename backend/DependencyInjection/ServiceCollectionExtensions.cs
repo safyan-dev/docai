@@ -22,6 +22,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddDocAI(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<LlmOptions>(configuration.GetSection(LlmOptions.SectionName));
+        services.Configure<CostEstimateOptions>(configuration.GetSection(CostEstimateOptions.SectionName));
 
         var postgresConnection = configuration.GetConnectionString("Postgres")
             ?? throw new InvalidOperationException("Connection string 'Postgres' is not configured.");
@@ -75,6 +76,9 @@ public static class ServiceCollectionExtensions
         // T-20: deliverable consolidation of completed runs.
         services.AddSingleton<IDeliverableStore, DbDeliverableStore>();
         services.AddSingleton<IConsolidator, ReportConsolidator>();
+
+        // T-23: token -> estimated USD cost from the configured price table (estimate only).
+        services.AddSingleton<IRunCostEstimator, RunCostEstimator>();
 
         return services;
     }
