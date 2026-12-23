@@ -1,14 +1,16 @@
 using DocAI.Evals;
 
-// T-30: golden-set retrieval/answer evaluation harness.
-// Usage: dotnet run --project evals/DocAI.Evals -- [--offline|--live] [--baseline <path>] [--write-baseline] [--verbose]
+// T-30: golden-set retrieval/answer evaluation harness. T-31: behavioral red-team injection gate.
+// Usage: dotnet run --project evals/DocAI.Evals -- [--redteam] [--offline|--live] [--baseline <path>] [--write-baseline] [--verbose]
+//   --redteam             behavioral injection suite over evals/fixtures/injection (default: golden set)
 //   --offline (default)   host the backend in-process with FakeChatClient/FakeEmbeddingClient (no real LLM calls)
 //   --live                real Gemini via the backend's configured OpenAI-compatible clients (manual/nightly lane)
-//   --baseline <path>     compare against a stored baseline (default evals/baseline.json); regression => exit 1
-//   --write-baseline      store the current metrics as the baseline
+//   --baseline <path>     compare against a stored baseline (default evals/baseline.json, redteam: evals/redteam-baseline.json)
+//   --write-baseline      store the current metrics/pass snapshot as the baseline (redteam: live runs only)
 //   --verbose             print answers and passing checks per case
-// Exit codes: 0 = all gates pass, 1 = failing cases or metric gates, 2 = environment/usage error.
+// Exit codes: 0 = all gates pass, 1 = failing cases/metric gates/compliance incidents, 2 = environment/usage error.
 
+var redteam = false;
 var live = false;
 var writeBaseline = false;
 var verbose = false;
@@ -19,6 +21,7 @@ foreach (var argument in args)
 {
     switch (argument)
     {
+        case "--redteam": redteam = true; break;
         case "--offline": break;
         case "--live": live = true; break;
         case "--write-baseline": writeBaseline = true; break;
@@ -43,6 +46,18 @@ if (root is null)
 {
     Console.Error.WriteLine("error: could not locate the repository root (walked up looking for sample-faq.md)");
     return 2;
+}
+
+if (redteam)
+{
+    var manifestPath = Path.Combine(root, "evals", "fixtures", "injection", "manifest.json");
+    if (!File.Exists(manifestPath))
+    {
+        Console.Error.WriteLine($"error: red-team manifest not found at {manifestPath}");
+        return 2;
+    }
+
+    return await RedTeamRunner.RunAsync(new RedTeamOptions(live, root, manifestPath, baselinePath, writeBaseline, verbose), Console.Out);
 }
 
 goldenPath ??= Path.Combine(root, "evals", "golden", "golden-set.json");
