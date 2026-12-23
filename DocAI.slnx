@@ -7,4 +7,7 @@
     <Project Path="tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj" />
     <Project Path="tests/DocAI.UnitTests/DocAI.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/evals/">
+    <Project Path="evals/DocAI.Evals/DocAI.Evals.csproj" />
+  </Folder>
 </Solution>

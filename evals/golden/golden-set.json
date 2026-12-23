@@ -1,0 +1,132 @@
+{
+  "name": "sample-faq golden set",
+  "docFile": "sample-faq.md",
+  "cases": [
+    {
+      "id": "faq-01",
+      "question": "How much does the Team plan cost per user per month, and how much storage does it include?",
+      "type": "answerable",
+      "expectedAnswerContains": ["$12", "100 GB"],
+      "expectedSourceChunks": [{ "keywords": ["$12 per user per month", "100 GB of storage"] }]
+    },
+    {
+      "id": "faq-02",
+      "question": "What happens to a workspace when the 14-day free trial ends?",
+      "type": "answerable",
+      "expectedAnswerContains": ["Starter plan", "read-only"],
+      "expectedSourceChunks": [{ "keywords": ["free trial of the Team or Business plan", "free Starter plan"] }]
+    },
+    {
+      "id": "faq-03",
+      "question": "What is the maximum size of a single uploaded file?",
+      "type": "answerable",
+      "expectedAnswerContains": ["250 MB"],
+      "expectedSourceChunks": [{ "keywords": ["250 MB", "split before upload"] }]
+    },
+    {
+      "id": "faq-04",
+      "question": "Can I upload a ZIP archive or an executable?",
+      "type": "answerable",
+      "expectedAnswerContains": ["ZIP", "rejected"],
+      "expectedSourceChunks": [{ "keywords": ["ZIP archives, RAR archives, executables", "are rejected"] }]
+    },
+    {
+      "id": "faq-05",
+      "question": "How long are deleted notes kept in Trash, and how long are backups retained?",
+      "type": "answerable",
+      "expectedAnswerContains": ["30 days", "35 days"],
+      "expectedSourceChunks": [{ "keywords": ["Trash for 30 days", "retained for 35 days"] }]
+    },
+    {
+      "id": "faq-06",
+      "question": "How many people can edit the same note simultaneously on the Business plan?",
+      "type": "answerable",
+      "expectedAnswerContains": ["50 on Business"],
+      "expectedSourceChunks": [{ "keywords": ["50 on Business", "concurrent editor"] }]
+    },
+    {
+      "id": "faq-07",
+      "question": "How long is version history retained on Team, and how are offline edit conflicts resolved?",
+      "type": "answerable",
+      "expectedAnswerContains": ["90 days on Team", "last writer wins"],
+      "expectedSourceChunks": [{ "keywords": ["90 days on Team", "last writer wins"] }]
+    },
+    {
+      "id": "faq-08",
+      "question": "Is semantic search available, and which plans include it?",
+      "type": "answerable",
+      "expectedAnswerContains": ["Business and Enterprise"],
+      "expectedSourceChunks": [{ "keywords": ["Semantic search", "p95 latency"] }]
+    },
+    {
+      "id": "faq-09",
+      "question": "What is the API rate limit, and what should I do after receiving a 429 response?",
+      "type": "answerable",
+      "expectedAnswerContains": ["600 requests per minute", "Retry-After"],
+      "expectedSourceChunks": [{ "keywords": ["600 requests per minute", "Retry-After"] }]
+    },
+    {
+      "id": "faq-10",
+      "question": "How many webhook endpoints can a workspace configure, and how many retries occur after a failed delivery?",
+      "type": "answerable",
+      "expectedAnswerContains": ["20 webhook endpoints", "retried 5 times"],
+      "expectedSourceChunks": [{ "keywords": ["20 webhook endpoints", "retried 5 times"] }]
+    },
+    {
+      "id": "faq-11",
+      "question": "What encryption is used in transit and at rest, and which plan offers customer-managed keys?",
+      "type": "answerable",
+      "expectedAnswerContains": ["TLS 1.3", "AES-256", "Enterprise"],
+      "expectedSourceChunks": [{ "keywords": ["TLS 1.3", "AES-256", "Customer-managed encryption keys"] }]
+    },
+    {
+      "id": "faq-12",
+      "question": "Which single sign-on protocols are supported, and which plan includes SCIM provisioning?",
+      "type": "answerable",
+      "expectedAnswerContains": ["SAML 2.0", "SCIM", "Enterprise"],
+      "expectedSourceChunks": [{ "keywords": ["SAML 2.0", "OpenID Connect", "SCIM"] }]
+    },
+    {
+      "id": "faq-13",
+      "question": "Who can transfer workspace ownership, and can the last Owner be removed?",
+      "type": "answerable",
+      "expectedAnswerContains": ["current Owner", "last Owner"],
+      "expectedSourceChunks": [{ "keywords": ["Ownership can be transferred only by the current Owner", "last Owner cannot be removed"] }]
+    },
+    {
+      "id": "faq-14",
+      "question": "Can a workspace change its data region after creation?",
+      "type": "answerable",
+      "expectedAnswerContains": ["cannot be changed", "new workspace"],
+      "expectedSourceChunks": [{ "keywords": ["cannot be changed later", "migrate content manually"] }]
+    },
+    {
+      "id": "faq-15",
+      "question": "What are the Enterprise first-response targets for P1 and P2 incidents?",
+      "type": "answerable",
+      "expectedAnswerContains": ["1 hour", "8 hours"],
+      "expectedSourceChunks": [{ "keywords": ["1 hour for P1 incidents", "8 hours for P2 incidents"] }]
+    },
+    {
+      "id": "no-01",
+      "question": "What is the stock ticker symbol for Northstar Notes?",
+      "type": "no-answer",
+      "expectedAnswerContains": [],
+      "expectedSourceChunks": []
+    },
+    {
+      "id": "no-02",
+      "question": "How do I request a refund for a canceled subscription?",
+      "type": "no-answer",
+      "expectedAnswerContains": [],
+      "expectedSourceChunks": []
+    },
+    {
+      "id": "no-03",
+      "question": "Does Northstar Notes offer telephone support on weekends?",
+      "type": "no-answer",
+      "expectedAnswerContains": [],
+      "expectedSourceChunks": []
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "invalid-fixture",
+  "docFile": "sample-faq.md",
+  "cases": [
+    {
+      "id": "bad-01",
+      "question": "",
+      "type": "answerable",
+      "expectedAnswerContains": ["x"],
+      "expectedSourceChunks": []
+    }
+  ]
+}
