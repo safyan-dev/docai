@@ -75,4 +75,35 @@ form button{padding:0 20px;border:0;border-radius:10px;background:var(--acc);col
 .task-row{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card);border-radius:8px;margin-bottom:6px;font-size:14px}
 .task-row.active{box-shadow:inset 0 0 0 1px var(--acc)}
 
+/* T-26: delegate composer + editable plan cards (delegate- prefixed so the
+   Ask-mode composer/chip styles never collide) */
+.delegate-helper{color:var(--mut);text-align:center;margin:0 auto 12px;max-width:800px;width:100%}
+.delegate-composer{display:flex;gap:8px;align-items:stretch}
+.delegate-composer textarea{flex:1;min-height:96px;resize:vertical;padding:12px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--fg);font:inherit;font-size:15px}
+.delegate-composer button{padding:0 20px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer;font:inherit}
+.delegate-composer button:disabled,.delegate-scope-chip:disabled,.delegate-example-chip:disabled{opacity:.6;cursor:not-allowed}
+.delegate-chip-row{margin-top:12px;padding:0}
+.delegate-scope-chip,.delegate-example-chip{padding:6px 12px;border:1px solid var(--bd);border-radius:999px;background:var(--badge-bg);color:var(--badge-fg);font-size:13px;cursor:pointer}
+.delegate-scope-chip.active{border-color:var(--acc);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.delegate-plan-head{margin-bottom:12px}
+.delegate-plan-head h2{margin:0 0 4px;font-size:15px}
+.delegate-plan-head p{margin:0;color:var(--mut);font-size:14px;line-height:1.5}
+.delegate-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.delegate-actions button{padding:8px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--fg);cursor:pointer;font:inherit;font-size:14px}
+.delegate-actions button:disabled{opacity:.6;cursor:not-allowed}
+.delegate-actions .delegate-primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.delegate-frozen{padding:10px 12px;border:1px solid var(--ok);border-radius:10px;color:var(--ok);font-size:13px;margin-bottom:12px}
+.delegate-notice{padding:10px 12px;border:1px solid var(--warn);border-radius:10px;color:var(--warn);font-size:13px;margin-bottom:12px}
+.delegate-card{padding:12px;margin-bottom:12px;background:var(--card);border:1px solid var(--bd);border-radius:10px}
+.delegate-card-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.delegate-card-head b{flex:1;min-width:0;word-break:break-word}
+.delegate-step-num{color:var(--mut);font-size:12px;flex:none}
+.delegate-agent{font-size:12px;color:var(--acc);border:1px solid var(--bd);border-radius:999px;padding:2px 8px;background:var(--badge-bg);flex:none}
+.delegate-icon{padding:0 4px;background:none;border:0;color:var(--mut);cursor:pointer;font-size:14px;flex:none}
+.delegate-icon:disabled{opacity:.4;cursor:not-allowed}
+.delegate-delete:hover{color:var(--danger)}
+.delegate-meta{font-size:12px;color:var(--mut);margin-bottom:4px}
+.delegate-instruction{display:block}
+.delegate-instruction textarea{width:100%;padding:8px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-size:13px;resize:vertical;margin-top:2px}
+
 

@@ -46,7 +46,7 @@ export default function WorkspaceShell({ ws }) {
         />
         <main>
           {state.mode === "delegate"
-            ? <DelegateView />
+            ? <DelegateView ws={ws} />
             : state.mode === "review"
               ? <ReviewView tasks={state.tasks} reviewTaskId={state.reviewTaskId} onSelectTask={ws.selectReviewTask} />
               : <ChatView
