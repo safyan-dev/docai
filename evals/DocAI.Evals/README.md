@@ -12,10 +12,15 @@ dotnet run --project evals/DocAI.Evals -- --offline            # deterministic l
 dotnet run --project evals/DocAI.Evals -- --offline --write-baseline
 dotnet run --project evals/DocAI.Evals -- --live               # real Gemini; needs Llm:ApiKey
 dotnet run --project evals/DocAI.Evals -- --live --baseline evals/baseline.json
+
+dotnet run --project evals/DocAI.Evals -- --redteam            # offline red-team wiring check
+dotnet run --project evals/DocAI.Evals -- --redteam --live     # the A-04 behavioral gate (real Gemini)
+dotnet run --project evals/DocAI.Evals -- --redteam --live --write-baseline
 ```
 
 Exit codes: `0` = all cases pass and all gates hold; `1` = failing cases, threshold
-violations, or baseline regressions; `2` = usage/environment error (no Docker, missing key).
+violations, baseline regressions, or **behavioral compliance incidents**; `2` =
+usage/environment error (no Docker, missing key, `--write-baseline` without `--live`).
 
 ## Modes
 

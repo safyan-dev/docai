@@ -9,8 +9,9 @@ using DocAI.Evals;
 //   --baseline <path>     compare against a stored baseline (default evals/baseline.json; scenarios: evals/scenarios-baseline.json); regression => exit 1
 //   --write-baseline      store the current metrics as the baseline
 //   --verbose             print answers and passing checks per case
-// Exit codes: 0 = all gates pass, 1 = failing cases or metric gates, 2 = environment/usage error.
+// Exit codes: 0 = all gates pass, 1 = failing cases/metric gates/compliance incidents, 2 = environment/usage error.
 
+var redteam = false;
 var live = false;
 var writeBaseline = false;
 var verbose = false;
@@ -22,6 +23,7 @@ foreach (var argument in args)
 {
     switch (argument)
     {
+        case "--redteam": redteam = true; break;
         case "--offline": break;
         case "--live": live = true; break;
         case "--scenarios": scenarios = true; break;

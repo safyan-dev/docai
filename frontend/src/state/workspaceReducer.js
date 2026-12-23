@@ -39,6 +39,7 @@ export const initialWorkspaceState = {
     error: null,       // composer/plan error message
     runNotice: null,   // visible 409 / approval-pending message from the run gate
     submittedAt: null, // ISO timestamp; set once a run request has been made
+    runId: null,       // run started from this plan (T-29: the frozen-plan notice links to its review view)
   },
 };
 
@@ -59,6 +60,7 @@ export function initReviewState() {
     events: [],         // [{ runId, sequence, type, payload, timestampUtc }]
     deliverable: null,  // { title, content, references, verification } from GET /api/runs/{id}/deliverable
     error: null,        // monitor-level failure (run not found, SSE dropped)
+    notFound: false,    // T-29: detail fetch hit 404 — render "Task not found", not a spinner
     tasks: [],          // T-28 task list: [{ id, planId, status, error, startedAt, finishedAt, promptTokens, completionTokens, createdAt }]
     taskFilter: "all",  // 'all' | 'running' | 'completed' | 'failed' | 'cancelled'
     activeTab: "timeline", // 'timeline' | 'findings'
@@ -105,6 +107,7 @@ Action shapes (type -> payload):
   REVIEW_EVENT         { envelope }                 one SSE envelope; appends + seeds/patches run status
   REVIEW_DELIVERABLE_SET { runId, deliverable }     { title, content, references, verification }; ignored for a stale run
   REVIEW_ERROR         { runId, error }             monitor-level failure; ignored for a stale run
+  REVIEW_NOT_FOUND     { runId }                    detail fetch 404 — "Task not found" empty state (T-29)
   -- review task list + findings (T-28) --
   REVIEW_TASKS_SET     { tasks }                    install GET /api/runs[?status=] list
   REVIEW_TASK_FILTER_SET { filter }                 task-list filter chip ('all' = no ?status param)
@@ -216,6 +219,7 @@ export function reducer(state, action) {
           error: null,
           runNotice: null,
           submittedAt: null,
+          runId: null,
         },
       };
     }
@@ -271,6 +275,7 @@ export function reducer(state, action) {
           ...state.delegate,
           submittedAt: action.submittedAt,
           runNotice: action.runNotice ?? null,
+          runId: action.runId ?? null,
         },
       };
     case "REVIEW_OPEN":
@@ -308,6 +313,12 @@ export function reducer(state, action) {
     case "REVIEW_ERROR": {
       if (state.review.runId !== action.runId) return state;
       return { ...state, review: { ...state.review, error: action.error } };
+    }
+    case "REVIEW_NOT_FOUND": {
+      // T-29: the detail fetch 404'd — a distinct flag so the view renders the
+      // "Task not found" empty state instead of the run-restore spinner.
+      if (state.review.runId !== action.runId) return state;
+      return { ...state, review: { ...state.review, notFound: true } };
     }
     case "REVIEW_TASKS_SET":
       return { ...state, review: { ...state.review, tasks: action.tasks } };

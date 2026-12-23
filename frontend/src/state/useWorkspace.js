@@ -357,9 +357,9 @@ export function useWorkspace() {
         showToast(notice);
         return;
       }
-      const { runId } = await runRes.json();
-      dispatch({ type: "DELEGATE_RUN_RESULT", submittedAt });
-      setMode("review", runId);
+      const { runId: startedRunId } = await runRes.json();
+      dispatch({ type: "DELEGATE_RUN_RESULT", submittedAt, runId: startedRunId });
+      setMode("review", startedRunId);
     } catch (err) {
       const message = err?.message ?? String(err);
       dispatch({ type: "DELEGATE_STATUS_SET", status: "error", error: message });
@@ -377,6 +377,12 @@ export function useWorkspace() {
     const refreshRun = async () => {
       try {
         const res = await fetch(`/api/runs/${runId}`, { signal: ctrl.signal });
+        // T-29: an unknown run id (stale deep link) is its own state, not a
+        // transient monitor error — the view renders "Task not found".
+        if (res.status === 404) {
+          if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_NOT_FOUND", runId });
+          return;
+        }
         if (!res.ok) throw new Error(await readApiError(res));
         const run = await res.json();
         if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_RUN_SET", runId, run });
@@ -428,6 +434,8 @@ export function useWorkspace() {
     (async () => {
       try {
         const res = await fetch(`/api/runs/${runId}/events`, { signal: ctrl.signal, headers: { Accept: "text/event-stream" } });
+        // Unknown run id: refreshRun already flipped notFound — no noise here.
+        if (res.status === 404) return;
         if (!res.ok) throw new Error(await readApiError(res));
         if (!res.body) throw new Error("Run event stream has no body");
         await readSse(res, ev => {
