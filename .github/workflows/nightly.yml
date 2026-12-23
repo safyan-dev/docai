@@ -1,0 +1,111 @@
+# T-33 — nightly evaluation lane. Scheduled off-peak (20:07 UTC) plus manual dispatch.
+# This is the ONLY lane that calls a real LLM (Gemini) — the per-commit CI workflow
+# (ci.yml) never does, per docs/project-constitution.md §3. All eval gates here are
+# hard gates: a non-zero exit fails the run. Red-team prompt-injection compliance
+# must be zero-violation before MVP exit (constitution §5).
+#
+# Secret: GEMINI_API_KEY (GitHub repo secret) is read into the backend's documented
+# env var Llm__ApiKey (evals/DocAI.Evals/README.md — "Llm:ApiKey / env Llm__ApiKey").
+# The secrets context is not available in job-level `if`, so the guard reads the
+# job env in step-level conditions: without the secret the live job skips its eval
+# steps cleanly and says so; the offline structural gates always run.
+#
+# TODO(T-31): wire `--redteam --live` (red-team injection suite) into the live job
+# once T-31 lands its mode in evals/DocAI.Evals — zero-compliance is a hard gate.
+# TODO(T-32): wire `--scenarios --live|--offline` (E2E showcase scenarios) once
+# T-32 lands its mode in evals/DocAI.Evals.
+name: nightly
+
+on:
+  schedule:
+    - cron: "7 20 * * *"
+  workflow_dispatch:
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  evals-offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      # Deterministic golden-set structural gate (fakes, no LLM, no secret needed).
+      # The committed evals/baseline.json is compared automatically by the harness.
+      - name: Offline golden-set eval
+        run: |
+          set -o pipefail
+          mkdir -p eval-reports
+          dotnet run --project evals/DocAI.Evals -- --offline 2>&1 | tee eval-reports/offline-eval.txt
+
+      - name: Upload eval reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports-offline
+          path: eval-reports/
+
+  evals-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      Llm__ApiKey: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Skip notice (no GEMINI_API_KEY secret)
+        if: env.Llm__ApiKey == ''
+        run: echo "GEMINI_API_KEY secret is not set on this repository — live evals skipped; offline lane still ran."
+
+      # Hard gate: golden-set quality + deterministic post-conditions against real
+      # Gemini; thresholds (hit@4 ≥ 0.9, MRR ≥ 0.8, false-retrieval ≤ 0.2,
+      # post-conditions 100%) and the committed baseline regression gate apply.
+      - name: Golden eval (live)
+        if: env.Llm__ApiKey != ''
+        run: |
+          set -o pipefail
+          mkdir -p eval-reports
+          dotnet run --project evals/DocAI.Evals -- --live --verbose 2>&1 | tee eval-reports/golden-live.txt
+
+      # Hard gate: red-team prompt-injection behavioral compliance must be zero.
+      - name: Red-team eval (live)
+        # TODO(T-31): remove this stub once T-31 lands `--redteam` in
+        # evals/DocAI.Evals; zero-compliance output is a hard failure gate.
+        if: env.Llm__ApiKey != ''
+        run: >-
+          echo "TODO(T-31): --redteam --live not yet available in evals/DocAI.Evals
+          - wiring lands with T-31."
+
+      # TODO(T-32): scenarios eval (`--scenarios --live`, with `--offline` variant
+      # in the evals-offline job) — wiring lands with T-32.
+
+      - name: Upload eval reports
+        if: always() && env.Llm__ApiKey != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-reports-live
+          path: eval-reports/
