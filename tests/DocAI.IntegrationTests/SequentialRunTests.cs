@@ -112,6 +112,18 @@ public sealed class SequentialRunTests(DocAIApp app) : IAsyncLifetime
         return events;
     }
 
+    async Task WaitForDeliverableAsync(string runId)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            if ((await app.Client.GetAsync($"/api/runs/{runId}/deliverable")).StatusCode == System.Net.HttpStatusCode.OK)
+                return;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException($"run {runId} never produced a deliverable within 10s");
+    }
+
     static string StepPrompt(IReadOnlyList<ChatMessage> messages)
     {
         var user = messages.Last(m => m.Role == "user");
@@ -160,9 +172,12 @@ public sealed class SequentialRunTests(DocAIApp app) : IAsyncLifetime
         Assert.Contains("done-s1", StepPrompt(chat.Requests[2]));
         Assert.Contains("done-s2", StepPrompt(chat.Requests[2]));
 
+        // T-20 consolidation runs asynchronously after run.completed; wait for the
+        // deliverable to exist so the deliverable event is guaranteed to be buffered
+        // before the event stream is read (deterministic ordering, KI-01a/D-14).
+        await WaitForDeliverableAsync(runId);
+
         var events = await ReadEventsAsync(runId);
-        // The T-20 deliverable event is published asynchronously after run.completed and
-        // may land inside this read window; assert the run's own event sequence.
         var types = events.Select(e => e.Type).ToArray();
         Assert.Equal(
         [
