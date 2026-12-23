@@ -1,3 +1,5 @@
+import { AGENT_LABELS } from "./agentLabels.js";
+
 // Delegate mode (T-26): task brief composer -> POST /api/tasks -> editable
 // plan cards. Users can edit what each step does (instruction, order,
 // presence) — there is deliberately NO agent-creation or agent-configuration
@@ -10,8 +12,7 @@ const EXAMPLE_TASKS = [
   "Extract every question asked in the documents and answer each one",
 ];
 
-// Plain-language capability labels for the backend agent enum (PlanAgent).
-const AGENT_LABELS = { retriever: "Reader", analyzer: "Analyst", writer: "Writer", verifier: "Verifier" };
+// Plain-language labels live in agentLabels.js (shared with the T-27 timeline).
 
 export default function DelegateView({ ws }) {
   const { state } = ws;

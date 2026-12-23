@@ -4,7 +4,7 @@
 // task survive a reload because they are re-derived from location.hash on init.
 
 // Modes: 'ask' (per-doc chat, fully functional) | 'delegate' (composer +
-// editable plan cards, T-26) | 'review' (placeholder shell, T-28).
+// editable plan cards, T-26) | 'review' (live run monitor, T-27).
 export function parseHash(hash) {
   const path = hash.replace(/^#\/?/, "");
   if (path.startsWith("delegate")) return { mode: "delegate", reviewTaskId: null };
@@ -21,6 +21,7 @@ export const initialWorkspaceState = {
   chats: {},           // { [docId]: { sessionId, msgs: [{ role, content, trace?, stats? }] } } — in-memory this case
   tasks: [],           // placeholder this case; wired to backend in T-28
   deliverables: [],    // placeholder this case; wired in T-28
+  review: initReviewState(),  // T-27 live run monitor: { runId, run, events, deliverable, error }
   mode: "ask",         // 'ask' | 'delegate' | 'review' — derived from location.hash
   reviewTaskId: null,  // selected task for #/review/:taskId
   drawer: null,        // universal right inspector: { type: 'chunks', payload } | null
@@ -40,6 +41,22 @@ export const initialWorkspaceState = {
     submittedAt: null, // ISO timestamp; set once a run request has been made
   },
 };
+
+// T-27 review slice: raw monitor data only. `run` is the camelCase detail
+// from GET /api/runs/{id} (or an event-seeded stub before the fetch lands);
+// `events` are the SSE envelopes in arrival order (snapshot-then-live). The
+// timeline and activity feed are PURE derivations (deriveTimeline /
+// deriveFeed below) so a reload mid-run converges no matter whether the
+// detail fetch or the snapshot replay lands first.
+export function initReviewState() {
+  return {
+    runId: null,
+    run: null,          // { id, planId, status, error, startedAt, finishedAt, promptTokens, completionTokens, executions[] }
+    events: [],         // [{ runId, sequence, type, payload, timestampUtc }]
+    deliverable: null,  // { title, content } fetched from GET /api/runs/{id}/deliverable
+    error: null,        // monitor-level failure (run not found, SSE dropped)
+  };
+}
 
 export function initWorkspaceState() {
   return { ...initialWorkspaceState, ...parseHash(location.hash) };
@@ -75,6 +92,12 @@ Action shapes (type -> payload):
   DELEGATE_STEP_DELETE { stepId }
   DELEGATE_STEP_MOVE   { stepId, dir }              dir -1 = up, +1 = down
   DELEGATE_RUN_RESULT  { submittedAt, runNotice? }  frozen banner timestamp + optional 409 notice
+  -- review run monitor (T-27) --
+  REVIEW_OPEN          { runId }                    switch the monitor to a run (fresh slice)
+  REVIEW_RUN_SET       { runId, run }               install GET /api/runs/{id} detail; ignored for a stale run
+  REVIEW_EVENT         { envelope }                 one SSE envelope; appends + seeds/patches run status
+  REVIEW_DELIVERABLE_SET { runId, deliverable }     { title, content }; ignored for a stale run
+  REVIEW_ERROR         { runId, error }             monitor-level failure; ignored for a stale run
 */
 export function reducer(state, action) {
   switch (action.type) {
@@ -239,7 +262,173 @@ export function reducer(state, action) {
           runNotice: action.runNotice ?? null,
         },
       };
+    case "REVIEW_OPEN":
+      if (state.review.runId === action.runId) return state;
+      return { ...state, review: { ...initReviewState(), runId: action.runId } };
+    case "REVIEW_RUN_SET": {
+      if (state.review.runId !== action.runId) return state;
+      return { ...state, review: { ...state.review, run: action.run, error: null } };
+    }
+    case "REVIEW_EVENT": {
+      if (state.review.runId !== action.envelope.runId) return state;
+      return {
+        ...state,
+        review: {
+          ...state.review,
+          events: [...state.review.events, action.envelope],
+          run: patchRunFromEvent(state.review.run, action.envelope),
+        },
+      };
+    }
+    case "REVIEW_DELIVERABLE_SET": {
+      if (state.review.runId !== action.runId) return state;
+      return { ...state, review: { ...state.review, deliverable: action.deliverable } };
+    }
+    case "REVIEW_ERROR": {
+      if (state.review.runId !== action.runId) return state;
+      return { ...state, review: { ...state.review, error: action.error } };
+    }
     default:
       return state;
   }
+}
+
+// Seed a run stub from the first event (before the detail fetch lands) and
+// patch status/token/error fields as lifecycle events arrive. Payload-only
+// fields (planId, goal, tokens) ride along so L0 can show them immediately.
+function patchRunFromEvent(run, envelope) {
+  const { type, payload } = envelope;
+  if (type === "run.started") {
+    return { ...(run ?? { id: envelope.runId }), status: "running", error: null,
+      planId: payload?.planId ?? run?.planId, startedAt: run?.startedAt ?? envelope.timestampUtc };
+  }
+  if (type === "run.completed") {
+    return { ...(run ?? { id: envelope.runId }), status: "completed",
+      promptTokens: payload?.promptTokens ?? run?.promptTokens,
+      completionTokens: payload?.completionTokens ?? run?.completionTokens,
+      finishedAt: run?.finishedAt ?? envelope.timestampUtc };
+  }
+  if (type === "run.failed") {
+    return { ...(run ?? { id: envelope.runId }), status: "failed", error: payload?.error ?? run?.error ?? "Run failed",
+      finishedAt: run?.finishedAt ?? envelope.timestampUtc };
+  }
+  if (type === "error") {
+    return { ...(run ?? { id: envelope.runId }), error: payload?.message ?? run?.error };
+  }
+  return run ?? { id: envelope.runId, status: "pending" };
+}
+
+// ---- T-27 pure derivations (used by ReviewView via useMemo) ----------------
+
+const EVENT_TYPES = new Set(["run.started", "step.started", "step.retrying", "step.output",
+  "run.progress", "run.failed", "run.completed", "deliverable", "error"]);
+
+// Timeline rows: one per plan step. Seeded from the run detail's executions
+// (the auditable persisted state), then every stored envelope is folded on
+// top in order — the same fold a pure snapshot rebuild performs, so a reload
+// mid-run converges to identical rows. Order: executions first (plan step
+// order), then any event-only steps appended in first-seen order.
+export function deriveTimeline(run, events) {
+  const rows = new Map();
+  for (const exec of run?.executions ?? []) {
+    rows.set(exec.stepId, {
+      stepId: exec.stepId,
+      agent: exec.agent,
+      instruction: exec.instruction ?? "",
+      status: exec.status ?? "queued",
+      attempt: exec.attempt ?? 1,
+      output: exec.output ?? null,
+      startedAt: exec.startedAt ?? null,
+      finishedAt: exec.finishedAt ?? null,
+      promptTokens: exec.promptTokens ?? 0,
+      completionTokens: exec.completionTokens ?? 0,
+    });
+  }
+  let order = rows.size;
+  for (const ev of events) {
+    if (!EVENT_TYPES.has(ev.type)) continue;
+    const p = ev.payload ?? {};
+    if (ev.type === "step.started") {
+      const row = rows.get(p.stepId) ?? blankRow(p.stepId, p.agent, order++);
+      rows.set(p.stepId, {
+        ...row,
+        agent: row.agent ?? p.agent,
+        status: "running",
+        startedAt: row.startedAt ?? ev.timestampUtc,
+        finishedAt: row.finishedAt ?? null,
+      });
+    } else if (ev.type === "step.retrying") {
+      const row = rows.get(p.stepId) ?? blankRow(p.stepId, undefined, order++);
+      rows.set(p.stepId, { ...row, status: "running", attempt: p.attempt ?? row.attempt, retried: true });
+    } else if (ev.type === "step.output") {
+      const row = rows.get(p.stepId) ?? blankRow(p.stepId, undefined, order++);
+      rows.set(p.stepId, { ...row, status: "succeeded", output: p.output ?? row.output, finishedAt: row.finishedAt ?? ev.timestampUtc });
+    }
+  }
+  // A live run.failed lands before the refreshed detail: the step still
+  // marked running is the one that exhausted its attempts.
+  if (events.some(ev => ev.type === "run.failed")) {
+    for (const [stepId, row] of rows) {
+      if (row.status === "running") rows.set(stepId, { ...row, status: "failed" });
+    }
+  }
+  return [...rows.values()];
+}
+
+function blankRow(stepId, agent, order) {
+  return { stepId, agent, instruction: "", status: "queued", attempt: 1, output: null,
+    startedAt: null, finishedAt: null, promptTokens: 0, completionTokens: 0, order };
+}
+
+const FEED_TEMPLATES = {
+  "run.started": (p, label) => ({ text: `Run started — ${p?.goal || "task in progress"}`, tone: "info" }),
+  "step.started": (p, label) => ({ text: `Step ${label.num} started — ${label.title}`, tone: "info" }),
+  "step.retrying": (p, label) => ({ text: `Step ${label.num} retried (attempt ${p?.attempt})${p?.error ? ` — ${p.error}` : ""}`, tone: "warn" }),
+  "step.output": (p, label) => ({ text: `Step ${label.num} finished`, tone: "ok" }),
+  "run.failed": (p) => ({ text: `Run failed — ${p?.error ?? "unknown error"}`, tone: "danger" }),
+  "run.completed": () => ({ text: "Run completed", tone: "ok" }),
+  deliverable: (p) => ({ text: `Deliverable ready — ${p?.title ?? "report"}`, tone: "ok" }),
+  error: (p) => ({ text: `Stream error — ${p?.message ?? "unknown error"}`, tone: "danger" }),
+};
+
+// L1 activity feed: plain-language sentences, oldest→newest (rendered newest
+// at bottom, auto-scrolled). Numbers come from the row order deriveTimeline
+// produces so "Step 2" always means the same step as the timeline.
+export function deriveFeed(run, events, rows) {
+  const label = stepLabeler(run, rows);
+  const feed = [];
+  for (const ev of events) {
+    const tpl = FEED_TEMPLATES[ev.type];
+    if (tpl) feed.push({ id: `${ev.sequence}-${ev.type}`, timestamp: ev.timestampUtc, ...tpl(ev.payload ?? {}, label(ev.payload?.stepId)) });
+  }
+  return feed;
+}
+
+function stepLabeler(run, rows) {
+  const byStep = new Map();
+  rows.forEach((row, i) => byStep.set(row.stepId, i + 1));
+  return stepId => {
+    const num = byStep.get(stepId) ?? rows.length + 1;
+    const row = rows.find(r => r.stepId === stepId);
+    const exec = run?.executions?.find(e => e.stepId === stepId);
+    const instruction = row?.instruction ?? exec?.instruction ?? "";
+    const title = instruction.length > 40 ? instruction.slice(0, 40).trimEnd() + "…" : instruction;
+    return { num, title };
+  };
+}
+
+// L0 progress: the last run.progress envelope wins (live truth); before any
+// arrives, the detail's execution counts stand in (snapshot restore).
+export function deriveProgress(run, events) {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const ev = events[i];
+    if (ev.type === "run.progress") {
+      return { completedSteps: ev.payload?.completedSteps ?? 0, totalSteps: ev.payload?.totalSteps ?? 0 };
+    }
+  }
+  if (run?.executions?.length) {
+    const done = run.executions.filter(e => e.status === "succeeded").length;
+    return { completedSteps: done, totalSteps: run.executions.length };
+  }
+  return null;
 }

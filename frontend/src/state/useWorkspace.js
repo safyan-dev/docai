@@ -350,6 +350,88 @@ export function useWorkspace() {
     }
   }
 
+  // T-27 run monitor: open a run at #/review/<runId>. Returns the stream's
+  // AbortController cleanup for the caller's effect. The snapshot-then-live
+  // replay makes a reload mid-run safe: the timeline is rebuilt from the
+  // snapshot before live events resume (reviewReducer derivations fold both).
+  function monitorRun(runId) {
+    dispatch({ type: "REVIEW_OPEN", runId });
+    const ctrl = new AbortController();
+    const refreshRun = async () => {
+      try {
+        const res = await fetch(`/api/runs/${runId}`, { signal: ctrl.signal });
+        if (!res.ok) throw new Error(await readApiError(res));
+        const run = await res.json();
+        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_RUN_SET", runId, run });
+      } catch (err) {
+        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_ERROR", runId, error: err?.message ?? String(err) });
+      }
+    };
+    const loadDeliverable = async () => {
+      try {
+        const res = await fetch(`/api/runs/${runId}/deliverable`, { signal: ctrl.signal });
+        if (!res.ok) return; // 404: consolidation has not produced one yet
+        const data = await res.json();
+        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_DELIVERABLE_SET", runId, deliverable: { title: data.title, content: data.content } });
+      } catch {
+        // deliverable stays hidden; the run itself stays auditable
+      }
+    };
+
+    refreshRun();
+    if (!ctrl.signal.aborted) {
+      fetch(`/api/runs/${runId}/deliverable`, { signal: ctrl.signal })
+        .then(res => (res.ok ? res.json() : null))
+        .then(data => { if (data && !ctrl.signal.aborted) dispatch({ type: "REVIEW_DELIVERABLE_SET", runId, deliverable: { title: data.title, content: data.content } }); })
+        .catch(() => {});
+    }
+
+    (async () => {
+      try {
+        const res = await fetch(`/api/runs/${runId}/events`, { signal: ctrl.signal, headers: { Accept: "text/event-stream" } });
+        if (!res.ok) throw new Error(await readApiError(res));
+        if (!res.body) throw new Error("Run event stream has no body");
+        await readSse(res, ev => {
+          if (ctrl.signal.aborted) return;
+          if (ev.type === "snapshot.complete") return;
+          // The hub's failure frame is a bare { type, message } — no runId to
+          // guard, so surface it directly instead of going through REVIEW_EVENT.
+          if (ev.type === "error") {
+            const message = ev.message ?? "Event stream error";
+            dispatch({ type: "REVIEW_ERROR", runId, error: message });
+            showToast(message);
+            return;
+          }
+          dispatch({ type: "REVIEW_EVENT", envelope: ev });
+          if (ev.type === "run.completed" || ev.type === "run.failed") refreshRun();
+          if (ev.type === "run.completed" || ev.type === "deliverable") loadDeliverable();
+        });
+      } catch (err) {
+        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_ERROR", runId, error: err?.message ?? String(err) });
+      }
+    })();
+
+    return () => ctrl.abort();
+  }
+
+  // Cancel with the confirm gate handled by the caller (ReviewView). Only
+  // pending/running runs are cancellable; a 409 means the run already ended.
+  async function cancelRun(runId) {
+    try {
+      const res = await fetch(`/api/runs/${runId}/cancel`, { method: "POST" });
+      if (!res.ok) throw new Error(await readApiError(res));
+      showToast("Run cancelled.");
+    } catch (err) {
+      showToast(err?.message ?? String(err));
+    }
+    // Cancel publishes no event (the DB transition is silent), so the
+    // refreshed detail is what flips the header and marks rows skipped.
+    try {
+      const res = await fetch(`/api/runs/${runId}`);
+      if (res.ok) dispatch({ type: "REVIEW_RUN_SET", runId, run: await res.json() });
+    } catch { /* stream + toast carry the failure */ }
+  }
+
   return {
     state, activeChat, activeDoc, msgs, bottom,
     showToast, dismissToast, loadDocs,
@@ -358,5 +440,6 @@ export function useWorkspace() {
     setMode, selectReviewTask,
     setDelegateTask, toggleScope, submitPlan, regeneratePlan, approveAndRun,
     editStep, addStep, deleteStep, moveStep,
+    monitorRun, cancelRun,
   };
 }
