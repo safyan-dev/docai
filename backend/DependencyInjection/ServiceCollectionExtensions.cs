@@ -68,7 +68,7 @@ public static class ServiceCollectionExtensions
         // DatabaseInitializer so migrations are applied before the worker starts.
         services.AddSingleton<IPlanStore, DbPlanStore>();
         services.AddSingleton<IRunStore, DbRunStore>();
-        services.AddSingleton<IStepExecutor, NoOpStepExecutor>();
+        services.AddSingleton<IStepExecutor, RealStepExecutor>();
         services.AddSingleton<RunQueue>();
         services.AddHostedService<RunWorker>();
 

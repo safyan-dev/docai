@@ -4,9 +4,10 @@ namespace RagLab.Orchestration;
 
 /// <summary>
 /// BackgroundService that processes pending runs: claims them via the optimistic CAS in
-/// <see cref="IRunStore"/>, creates one queued agent execution per plan step, executes
-/// each step through <see cref="IStepExecutor"/>, and publishes lifecycle events through
-/// the <see cref="EventHub"/>. Pickup is channel-driven (<see cref="RunQueue"/>); on
+/// <see cref="IRunStore"/>, creates one queued agent execution per plan step, and hands
+/// the loop to <see cref="StepRunner"/> — which executes each step through
+/// <see cref="IStepExecutor"/> and publishes lifecycle events through the
+/// <see cref="EventHub"/>. Pickup is channel-driven (<see cref="RunQueue"/>); on
 /// startup the worker fails orphaned 'running' rows (restart recovery) and enqueues any
 /// pending rows left behind, so nothing is stranded by a process restart. A cancelled or
 /// failed run stops claiming further steps: remaining queued executions are skipped.
@@ -101,69 +102,12 @@ public sealed class RunWorker(
             CompletionTokens: 0)).ToList();
         executions = [.. await runStore.AddExecutionsAsync(executions, cancellationToken)];
 
-        var promptTokens = 0;
-        var completionTokens = 0;
-        foreach (var execution in executions)
+        // T-16: the sequential step loop lives in StepRunner so later cases
+        // (T-17 retries, T-18 parallelism, T-19 cancel boundaries) extend it.
+        var runner = new StepRunner(runStore, stepExecutor, eventHub);
+        if (await runner.ExecuteStepsAsync(runId, steps, executions, cancellationToken))
         {
-            var current = await runStore.GetRunAsync(runId, cancellationToken);
-            if (current is null || current.Status is not RunStatus.Running)
-            {
-                // Cancelled (or otherwise no longer ours): stop claiming more steps.
-                await runStore.SkipQueuedExecutionsAsync(runId, cancellationToken);
-                return;
-            }
-
-            await runStore.StartExecutionAsync(execution.Id, cancellationToken);
-            await eventHub.PublishAsync(runId, "step.started",
-                new { stepId = execution.StepId, agent = execution.Agent.ToString() }, cancellationToken);
-
-            var step = steps.Single(s => s.Id == execution.StepId);
-            StepExecutionResult result;
-            try
-            {
-                result = await stepExecutor.ExecuteAsync(step, execution, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                result = new StepExecutionResult(false, null, ex.Message);
-            }
-
-            if (result.Succeeded)
-            {
-                await runStore.CompleteExecutionAsync(
-                    execution.Id, ExecutionStatus.Succeeded, result.Output,
-                    result.PromptTokens, result.CompletionTokens, cancellationToken);
-                await eventHub.PublishAsync(runId, "step.output",
-                    new { stepId = execution.StepId, output = result.Output }, cancellationToken);
-
-                promptTokens += result.PromptTokens;
-                completionTokens += result.CompletionTokens;
-                await eventHub.PublishAsync(runId, "run.progress",
-                    new { completedSteps = executions.IndexOf(execution) + 1, totalSteps = executions.Count },
-                    cancellationToken);
-            }
-            else
-            {
-                await runStore.CompleteExecutionAsync(
-                    execution.Id, ExecutionStatus.Failed, result.Error, 0, 0, cancellationToken);
-                var error = result.Error ?? $"step {execution.StepId} failed";
-                await runStore.FailRunAsync(runId, error, cancellationToken);
-                await runStore.SkipQueuedExecutionsAsync(runId, cancellationToken);
-                await eventHub.PublishAsync(runId, "run.failed", new { error }, cancellationToken);
-                return;
-            }
-        }
-
-        var finished = await runStore.GetRunAsync(runId, cancellationToken);
-        if (finished is { Status: RunStatus.Running })
-        {
-            await runStore.CompleteRunAsync(runId, promptTokens, completionTokens, cancellationToken);
-            await eventHub.PublishAsync(runId, "run.completed",
-                new { promptTokens, completionTokens }, cancellationToken);
+            // T-20: consolidate the completed run's step outputs into its verified deliverable.
             await ConsolidateAsync(runId, cancellationToken);
         }
     }
