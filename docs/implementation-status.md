@@ -67,8 +67,8 @@ These were built test-first against the same suite and were awaiting PR merge wh
 ## 4. Not started
 
 - ~~**T-18** Bounded parallel ready-set (cap 2–3)~~ — implemented (see §2)
-- ~~**T-19** Cancel at step boundary~~ — implemented (see §2)
-- **T-23** Token/cost rollups (durations, cost estimate) — partial rollups already exist (T-13/T-16)
+- **T-19** Cancel at step boundary
+- ~~**T-23** Token/cost rollups (durations, cost estimate)~~ — implemented (branch pending merge): `durationMs` on runs and executions derived from the persisted timestamps at mapping time, `estimatedCostUsd` from a `CostEstimate` per-model price table (estimate only, FR-07.5); no schema change
 - **T-27** Run monitor timeline (frontend)
 - **T-28** Review findings + deliverable viewer (frontend)
 - **T-29** Trust & edge states (frontend)

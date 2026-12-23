@@ -198,7 +198,7 @@ app.MapPost("/api/plans/{id}/runs", async (string id, IPlanStore plans, IRunStor
     return Results.Created($"/api/runs/{run.Id}", new { runId = run.Id, status = "pending" });
 });
 
-app.MapGet("/api/runs", async (IRunStore runs, string? status, CancellationToken ct) =>
+app.MapGet("/api/runs", async (IRunStore runs, IRunCostEstimator costEstimator, string? status, CancellationToken ct) =>
 {
     RunStatus? parsed = null;
     if (status is not null)
@@ -220,10 +220,13 @@ app.MapGet("/api/runs", async (IRunStore runs, string? status, CancellationToken
         promptTokens = run.PromptTokens,
         completionTokens = run.CompletionTokens,
         createdAt = run.CreatedAtUtc,
+        // T-23 rollups: duration derived from persisted timestamps; USD figure is an estimate.
+        durationMs = RunMetrics.DurationMs(run.StartedAtUtc, run.FinishedAtUtc),
+        estimatedCostUsd = costEstimator.EstimatedCostUsd(run.PromptTokens, run.CompletionTokens),
     }));
 });
 
-app.MapGet("/api/runs/{id}", async (string id, IRunStore runs, CancellationToken ct) =>
+app.MapGet("/api/runs/{id}", async (string id, IRunStore runs, IRunCostEstimator costEstimator, CancellationToken ct) =>
 {
     var run = await runs.GetRunAsync(id, ct);
     if (run is null) return Results.NotFound(new { error = "Run not found" });
@@ -240,6 +243,9 @@ app.MapGet("/api/runs/{id}", async (string id, IRunStore runs, CancellationToken
         promptTokens = run.PromptTokens,
         completionTokens = run.CompletionTokens,
         createdAt = run.CreatedAtUtc,
+        // T-23 rollups: durations derived from persisted timestamps; USD figure is an estimate.
+        durationMs = RunMetrics.DurationMs(run.StartedAtUtc, run.FinishedAtUtc),
+        estimatedCostUsd = costEstimator.EstimatedCostUsd(run.PromptTokens, run.CompletionTokens),
         executions = executions.Select(execution => new
         {
             id = execution.Id,
@@ -253,6 +259,7 @@ app.MapGet("/api/runs/{id}", async (string id, IRunStore runs, CancellationToken
             finishedAt = execution.FinishedAtUtc,
             promptTokens = execution.PromptTokens,
             completionTokens = execution.CompletionTokens,
+            durationMs = RunMetrics.DurationMs(execution.StartedAtUtc, execution.FinishedAtUtc),
         }),
     });
 });
