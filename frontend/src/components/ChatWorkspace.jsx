@@ -3,7 +3,7 @@ import LeftRail from "./LeftRail.jsx";
 import Composer from "./Composer.jsx";
 import DocumentMessage from "./DocumentMessage.jsx";
 import AnswerMessage, { StreamPulse } from "./AnswerMessage.jsx";
-import PlanCard from "./PlanCard.jsx"; // T-35: M-04 inline in the stream
+import RunProgressCard from "./RunProgressCard.jsx";
 import EvidenceDrawer from "./EvidenceDrawer.jsx";
 import Toaster from "./Toaster.jsx";
 import Timestamp from "./Timestamp.jsx";
@@ -115,6 +115,7 @@ export default function ChatWorkspace({ ws }) {
                 uploadFiles={ws.uploadFiles}
                 removeDoc={ws.removeDoc}
                 inspectDoc={ws.inspectDoc}
+                openRun={ws.openRun}
               />
             </aside>
           )}
@@ -153,21 +154,15 @@ export default function ChatWorkspace({ ws }) {
                           openEvidence={ws.openEvidence}
                         />
                       )}
-                      {m.kind === "user" && (
-                        m.task
-                          // M-01 task variant (fast path): "You asked DocAI to plan:"
-                          ? <p className="user-text"><span className="user-task-mark">You asked DocAI to plan:</span> {m.text}</p>
-                          : <p className="user-text">{m.text}</p>
-                      )}
-                      {/* T-35: M-04 plan-proposal card; state lives in ws.state.plans[m.id] */}
-                      {m.kind === "plan" && <PlanCard msg={m} ws={ws} docs={state.docs} />}
-                      {/* T-35 → T-36 handoff: "Run started" placeholder line; T-36
-                          replaces this render with the live M-05 run card (the
-                          message carries runId/planId/planMsgId/goal). */}
+                      {m.kind === "user" && <p className="user-text">{m.text}</p>}
                       {m.kind === "run" && (
-                        <p className="run-start-line">
-                          Run started: run <span className="plan-id" translate="no">{m.runId?.slice(0, 8)}</span> ({m.goal})
-                        </p>
+                        <RunProgressCard
+                          msg={m}
+                          card={state.runCards[m.runId]}
+                          runCancel={ws.runCancel}
+                          retryRunStream={ws.retryRunStream}
+                          announce={ws.announce}
+                        />
                       )}
                       {m.kind === "system" && <SystemMessage msg={m} ws={ws} />}
                     </div>

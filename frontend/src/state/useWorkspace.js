@@ -31,6 +31,8 @@ export function useWorkspace() {
   const revealTimer = useRef(null);
   const streamDone = useRef(false);
   const announceState = useRef({ last: 0, timer: null, pending: null });
+  const stateRef = useRef(null);          // latest state for event-handler closures
+  const runStreams = useRef(new Map());   // runId -> { ctrl, attempts, resubscribe }
 
   const msgs = state.messages;
 
@@ -114,6 +116,8 @@ export function useWorkspace() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => { stateRef.current = state; });
+
   useEffect(() => {
     const timers = toastTimers.current;
     return () => {
@@ -121,6 +125,7 @@ export function useWorkspace() {
       if (revealTimer.current) clearInterval(revealTimer.current);
       if (announceState.current.timer) clearTimeout(announceState.current.timer);
       sendCtrl.current?.abort();
+      runStreams.current.forEach(e => e.ctrl.abort());
     };
   }, []);
 
@@ -443,71 +448,204 @@ export function useWorkspace() {
     writeRailOpen(open);
   }
 
-  // M-08b reattach: subscribe the run's SSE and keep the review slice (the
-  // T-27 fold, kept for T-36) fed, so a reload mid-run stays truthful. The
-  // full M-05 card is T-36; until then a terminal event lands as an M-08d
-  // note in the stream and the rail refreshes.
-  function reattachRun(runId) {
-    dispatch({ type: "REVIEW_OPEN", runId });
+  // ---- T-36 run cards (M-05): open by runId, snapshot-then-live SSE, cancel
+
+  function isTerminalRun(run) {
+    return ["completed", "failed", "cancelled"].includes(run?.status);
+  }
+
+  // Open (or focus) the M-05 card for a run and subscribe its event stream.
+  // Called from the rail Runs section and the M-08b restore message; T-35's
+  // Approve & run hands off through the same path once it lands (the reducer
+  // action is `run/open { runId }` — see workspaceReducer.js).
+  function openRun(runId) {
+    dispatch({ type: "run/open", runId });
+    const existing = stateRef.current?.messages.find(m => m.kind === "run" && m.runId === runId);
+    if (existing) {
+      // Rail re-click on an open card: scroll it into view and focus it.
+      dispatch({ type: "MSG_PATCHED", id: existing.id, patch: m => ({ ...m, focusSeq: (m.focusSeq ?? 0) + 1 }) });
+    } else {
+      dispatch({ type: "MSG_APPENDED", msgs: [{ id: uid(), kind: "run", runId, focusSeq: 1, at: Date.now() }] });
+    }
+    startRunStream(runId);
+  }
+
+  function startRunStream(runId) {
+    const prev = runStreams.current.get(runId);
+    if (prev) prev.ctrl.abort();
     const ctrl = new AbortController();
+    const entry = { ctrl, attempts: 0, resubscribe: null };
+    runStreams.current.set(runId, entry);
+    let snapshotSeen = false;
+    let terminalSeen = isTerminalRun(entry.lastRun);
+
+    // The REST detail keeps L0 truthful between (and during) reconnects.
     const refreshRun = async () => {
       try {
         const res = await fetch(`/api/runs/${runId}`, { signal: ctrl.signal });
         if (res.status === 404) {
-          if (!ctrl.signal.aborted) {
-            dispatch({ type: "REVIEW_NOT_FOUND", runId });
-            dispatch({ type: "MSG_APPENDED", msgs: [{ id: uid(), kind: "system", variant: "note", text: `Run ${runId.slice(0, 8)} no longer exists.`, at: Date.now() }] });
-            loadRuns();
-          }
-          return;
+          if (!ctrl.signal.aborted) dispatch({ type: "run/not-found", runId });
+          return null;
         }
         if (!res.ok) throw new Error(await readApiError(res));
         const run = await res.json();
-        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_RUN_SET", runId, run });
-        if (["completed", "failed", "cancelled"].includes(run.status)) terminalNote(run);
+        if (!ctrl.signal.aborted) dispatch({ type: "run/set", runId, run });
+        entry.lastRun = run;
+        return run;
       } catch (err) {
-        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_ERROR", runId, error: err?.message ?? String(err) });
+        if (!ctrl.signal.aborted) dispatch({ type: "run/error", runId, error: err?.message ?? String(err) });
+        return null;
       }
     };
-    const terminalNote = run => {
-      const text = run.status === "completed"
-        ? `Run ${run.id.slice(0, 8)} completed.`
-        : run.status === "failed"
-          ? `Run ${run.id.slice(0, 8)} failed — ${run.error ?? "unknown error"}.`
-          : `Run ${run.id.slice(0, 8)} cancelled — queued steps were skipped.`;
-      dispatch({ type: "MSG_APPENDED", msgs: [{ id: uid(), kind: "system", variant: "note", text, at: Date.now() }] });
-      loadRuns();
-      ctrl.abort();
+
+    const loadDeliverable = async () => {
+      try {
+        const res = await fetch(`/api/runs/${runId}/deliverable`, { signal: ctrl.signal });
+        if (!res.ok) return; // 404 until the consolidator lands it
+        const data = await res.json();
+        if (!ctrl.signal.aborted) dispatch({
+          type: "run/deliverable",
+          runId,
+          deliverable: {
+            title: data.title,
+            content: data.content,
+            references: data.references ?? [],
+            verification: data.verification ?? null,
+          },
+        });
+      } catch {
+        // deliverable stays hidden; the run itself stays auditable
+      }
     };
-    (async () => {
+
+    // For a terminal run the snapshot replay is the whole story; once the
+    // marker has passed and the terminal state is confirmed, a short grace
+    // window catches straggler events (deliverable consolidation race) and
+    // then the subscription closes.
+    const maybeClose = () => {
+      if (!snapshotSeen || !terminalSeen || ctrl.signal.aborted) return;
+      setTimeout(() => ctrl.abort(), 3000);
+    };
+
+    const scheduleReconnect = () => {
+      if (ctrl.signal.aborted) return;
+      entry.attempts += 1;
+      dispatch({ type: "run/reconnecting", runId, value: true });
+      // Backoff grows with the attempt count; the REST snapshot keeps the
+      // card truthful in the meantime. After 5 automatic tries the banner's
+      // "Retry now" button (retryRunStream) is the path forward.
+      if (entry.attempts > 5) return;
+      const delay = Math.min(8000, 1000 * entry.attempts);
+      setTimeout(async () => {
+        if (ctrl.signal.aborted) return;
+        const run = await refreshRun();
+        if (isTerminalRun(run)) {
+          dispatch({ type: "run/reconnecting", runId, value: false });
+          return;
+        }
+        entry.resubscribe();
+      }, delay);
+    };
+
+    const subscribe = async () => {
+      if (ctrl.signal.aborted) return;
+      dispatch({ type: "run/reconnecting", runId, value: false });
       try {
         const res = await fetch(`/api/runs/${runId}/events`, { signal: ctrl.signal, headers: { Accept: "text/event-stream" } });
-        if (res.status === 404) { refreshRun(); return; }
+        if (res.status === 404) { dispatch({ type: "run/not-found", runId }); return; }
         if (!res.ok) throw new Error(await readApiError(res));
         if (!res.body) throw new Error("Run event stream has no body");
         await readSse(res, ev => {
           if (ctrl.signal.aborted) return;
-          if (ev.type === "snapshot.complete") return;
+          if (ev.type === "snapshot.complete") {
+            snapshotSeen = true;
+            maybeClose();
+            return; // frame boundary, not content
+          }
           if (ev.type === "error") {
-            dispatch({ type: "REVIEW_ERROR", runId, error: ev.message ?? "Event stream error" });
+            dispatch({ type: "run/error", runId, error: ev.message ?? "Event stream error" });
             return;
           }
-          dispatch({ type: "REVIEW_EVENT", envelope: ev });
-          if (ev.type === "run.completed") { dispatch({ type: "ALERT", text: "Run completed, report ready" }); refreshRun(); }
-          if (ev.type === "run.failed") {
-            dispatch({ type: "ALERT", text: `Run failed: ${(ev.payload?.error ?? "unknown error").split("\n")[0]}` });
-            refreshRun();
+          dispatch({ type: "run/event", envelope: ev });
+          if (ev.type === "run.started") { terminalSeen = false; loadRuns(); }
+          if (ev.type === "run.completed") {
+            terminalSeen = true;
+            dispatch({ type: "ALERT", text: "Run completed, report ready" });
+            refreshRun(); loadDeliverable(); loadRuns(); maybeClose();
           }
-          if (ev.type === "run.cancelled") { dispatch({ type: "ANNOUNCE", text: "Run cancelled" }); refreshRun(); }
+          if (ev.type === "run.failed") {
+            terminalSeen = true;
+            dispatch({ type: "ALERT", text: `Run failed: ${(ev.payload?.error ?? "unknown error").split("\n")[0]}` });
+            refreshRun(); loadRuns(); maybeClose();
+          }
+          if (ev.type === "run.cancelled") {
+            terminalSeen = true;
+            dispatch({ type: "ANNOUNCE", text: "Run cancelled" });
+            refreshRun(); loadRuns(); maybeClose();
+          }
+          if (ev.type === "deliverable") loadDeliverable();
         });
-        // The stream ended without a terminal event (reconnect exhaustion on
-        // the hub) — settle with the REST truth.
-        if (!ctrl.signal.aborted) refreshRun();
-      } catch (err) {
-        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_ERROR", runId, error: err?.message ?? String(err) });
+        // Clean stream end without a terminal event: settle with REST truth,
+        // then reconnect if the run is still going.
+        if (!ctrl.signal.aborted) {
+          const run = await refreshRun();
+          if (isTerminalRun(run)) {
+            terminalSeen = true;
+            dispatch({ type: "run/reconnecting", runId, value: false });
+          } else {
+            scheduleReconnect();
+          }
+        }
+      } catch {
+        if (!ctrl.signal.aborted) scheduleReconnect();
       }
+    };
+    entry.resubscribe = subscribe;
+
+    (async () => {
+      const run = await refreshRun();
+      terminalSeen = isTerminalRun(run);
+      if (run?.status === "completed") loadDeliverable();
+      await subscribe();
     })();
-    return () => ctrl.abort();
+  }
+
+  // "Retry now" on the reconnecting banner: reset the backoff and resubscribe.
+  function retryRunStream(runId) {
+    const entry = runStreams.current.get(runId);
+    if (!entry) { startRunStream(runId); return; }
+    entry.attempts = 0;
+    entry.resubscribe?.();
+  }
+
+  // Inline cancel (the two-step confirm lives in the card). D-19: the
+  // backend CAS keeps a second cancel — or a cancel of a terminal run — at
+  // 409; the card surfaces the message without breaking. On success the
+  // run.cancelled event settles the card exactly once.
+  async function runCancel(runId) {
+    let note = null;
+    try {
+      const res = await fetch(`/api/runs/${runId}/cancel`, { method: "POST" });
+      if (!res.ok) note = await readApiError(res);
+    } catch (err) {
+      note = err?.message ?? String(err);
+    }
+    if (note) {
+      dispatch({ type: "run/cancel-note", runId, note });
+      // The run may have finished between the press and the call — show the
+      // actual terminal state instead of stale running rows.
+      try {
+        const res = await fetch(`/api/runs/${runId}`);
+        if (res.ok) dispatch({ type: "run/set", runId, run: await res.json() });
+      } catch { /* the note carries the failure */ }
+    }
+    loadRuns();
+  }
+
+  // M-08b restore: re-attach the M-05 card for a run in flight from a
+  // previous visit (snapshot-then-live replay rebuilds the timeline).
+  function reattachRun(runId) {
+    openRun(runId);
   }
 
   // ---- T-26 delegate slice (kept for T-35; the view is deleted but the
@@ -856,6 +994,8 @@ export function useWorkspace() {
     send, retrySend, stopStream, setInput,
     setPlanToggle, setScopeAll, toggleScopeDoc, setRailOpen,
     reattachRun,
+    // T-36 run cards: open by runId (rail/restore/T-35 handoff), cancel, retry
+    openRun, runCancel, retryRunStream,
     // T-35/T-36 carry-over (not rendered by T-34; the slices stay tested):
     setDelegateTask, toggleDelegateScope, submitPlan, regeneratePlan, approveAndRun,
     editStep, addStep, deleteStep, moveStep,
