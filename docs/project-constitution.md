@@ -1,12 +1,12 @@
-# RAGLab Project Constitution
+# DocAI Project Constitution
 
 **Status:** DRAFT — awaiting review and approval
 **Date:** 2026-12-22
-**Authority:** This document governs all BMAD agents working on RAGLab. Where any agent's plan, prompt, or conversation history conflicts with an approved artifact in `docs/`, the artifact wins.
+**Authority:** This document governs all BMAD agents working on DocAI. Where any agent's plan, prompt, or conversation history conflicts with an approved artifact in `docs/`, the artifact wins.
 
 ## 1. Identity of the product
 
-RAGLab is being evolved from a RAG question-answering prototype into an **Agentic Document Workspace**. The three primary user interactions are:
+DocAI is being evolved from a RAG question-answering prototype into an **Agentic Document Workspace**. The three primary user interactions are:
 
 1. **Ask** — upload documents, ask questions, get cited answers (existing RAG pipeline).
 2. **Delegate** — describe a task in natural language, review an auto-generated plan, approve it, watch specialized agents execute it.
@@ -36,7 +36,7 @@ RAGLab is being evolved from a RAG question-answering prototype into an **Agenti
 - **One unit of work = one branch = one PR.** Implementation proceeds test-case by test-case (T-xx identifiers from `docs/functional-requirements.md`): failing test first (red), minimal implementation (green), full suite green, single PR titled with the exact test-case title. Fixes to merged work land as `T-xx-fix` PRs; history is never amended.
 - **Preserve working functionality.** Refactors require a green suite before and after. Broken behavior is fixed via a new PR, never bypassed.
 - **Evidence over agreement.** Agent agreement is never treated as proof of correctness. Findings must be verified against source documents; verified/unverified/conflicting labels come from deterministic checks, not consensus.
-- **Never call real LLM APIs in CI tests.** Unit and integration tests use fakes (`tests/RagLab.Contracts`). LLM-dependent evaluation is a separate nightly lane (T-30–T-33).
+- **Never call real LLM APIs in CI tests.** Unit and integration tests use fakes (`tests/DocAI.Contracts`). LLM-dependent evaluation is a separate nightly lane (T-30–T-33).
 
 ## 4. Current phase
 

@@ -1,6 +1,6 @@
-# RAG Lab
+# DocAI
 
-RAG Lab is a portfolio learning project demonstrating practical understanding of AI/LLM application concepts. It explores document chunking and embeddings, vector retrieval, RAG prompt assembly, streaming generation, conversation memory and summarization, and grounding guardrails.
+DocAI is a portfolio learning project demonstrating practical understanding of AI/LLM application concepts. It explores document chunking and embeddings, vector retrieval, RAG prompt assembly, streaming generation, conversation memory and summarization, and grounding guardrails.
 
 The RAG flow uses `gemini-embedding-001` to embed documents and `gemini-3.5-flash-lite` to generate answers. Built with an ASP.NET Core API, a React frontend, and PostgreSQL with `pgvector`, the app lets you upload `.txt` and `.md` files, chat with them, and inspect chunks and retrieved context.
 

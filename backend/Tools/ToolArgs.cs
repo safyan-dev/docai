@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 public enum ArgLookup
 {

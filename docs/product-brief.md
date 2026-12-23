@@ -1,16 +1,16 @@
-# RAGLab — Product Brief
+# DocAI — Product Brief
 
 **Status:** DRAFT — awaiting review and approval
 **Date:** 2026-12-22
 **Source:** business memo (Agentic Document Workspace) + approved MVP plan (`~/.commandcode/plans/raglab-agentic-workspace-bmad-discovery.md`) + verified implementation state.
 
-## 1. What RAGLab is
+## 1. What DocAI is
 
-RAGLab is a single-user document workspace where the user uploads text documents (`.txt`/`.md`), asks grounded questions with citations, and — for multi-document work — delegates a task in plain language, approves a generated plan, watches read-only agents execute it with a full audit trail, and receives a markdown deliverable in which every finding is source-referenced and labeled **Verified / Unverified / Conflicting**, with conflicts explicitly flagged.
+DocAI is a single-user document workspace where the user uploads text documents (`.txt`/`.md`), asks grounded questions with citations, and — for multi-document work — delegates a task in plain language, approves a generated plan, watches read-only agents execute it with a full audit trail, and receives a markdown deliverable in which every finding is source-referenced and labeled **Verified / Unverified / Conflicting**, with conflicts explicitly flagged.
 
 ## 2. The problem
 
-Traditional RAG answers single questions. Complex document work — synthesize 20 papers, compare two contracts, find contradictions across a corpus — requires multiple coordinated operations. Doing this manually means re-reading everything; doing it with a naive LLM means unverifiable output. RAGLab's bet is the **delegation loop**: vague task → concrete reviewable plan → evidence-disciplined execution → inspectable, verifiable deliverable.
+Traditional RAG answers single questions. Complex document work — synthesize 20 papers, compare two contracts, find contradictions across a corpus — requires multiple coordinated operations. Doing this manually means re-reading everything; doing it with a naive LLM means unverifiable output. DocAI's bet is the **delegation loop**: vague task → concrete reviewable plan → evidence-disciplined execution → inspectable, verifiable deliverable.
 
 ## 3. Who it is for
 

@@ -1,4 +1,4 @@
-# RAGLab — Functional Requirements & Traceability
+# DocAI — Functional Requirements & Traceability
 
 **Status:** DRAFT — awaiting review and approval
 **Date:** 2026-12-22

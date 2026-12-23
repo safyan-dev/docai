@@ -4,7 +4,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace RagLab.Migrations
+namespace DocAI.Migrations
 {
     /// <inheritdoc />
     public partial class AddPlansAndRuns : Migration

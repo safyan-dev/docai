@@ -1,4 +1,4 @@
-namespace RagLab.Search;
+namespace DocAI.Search;
 
 public sealed record ChunkInfo(int Index, string Text);
 

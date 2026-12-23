@@ -1,8 +1,8 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
-using RagLab.Configuration;
+using DocAI.Configuration;
 
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public sealed class OpenAiCompatibleEmbeddingClient(HttpClient http, IOptions<LlmOptions> options)
     : OpenAiCompatibleClient(http, options), IEmbeddingClient

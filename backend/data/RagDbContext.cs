@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pgvector.EntityFrameworkCore;
-using RagLab.Configuration;
-using RagLab.Orchestration;
+using DocAI.Configuration;
+using DocAI.Orchestration;
 
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 public sealed class RagDbContext(
     DbContextOptions<RagDbContext> options,

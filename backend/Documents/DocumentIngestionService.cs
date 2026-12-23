@@ -1,8 +1,8 @@
-using RagLab.Guardrails;
-using RagLab.Llm;
-using RagLab.Search;
+using DocAI.Guardrails;
+using DocAI.Llm;
+using DocAI.Search;
 
-namespace RagLab.Documents;
+namespace DocAI.Documents;
 
 public sealed class DocumentIngestionService(
     IEmbeddingClient embeddings,

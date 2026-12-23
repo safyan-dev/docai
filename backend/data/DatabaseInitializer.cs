@@ -1,8 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using RagLab.Configuration;
+using DocAI.Configuration;
 
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 public sealed class DatabaseInitializer(
     IDbContextFactory<RagDbContext> dbFactory,

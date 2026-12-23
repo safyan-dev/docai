@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Logging;
-using RagLab.Llm;
-using RagLab.Monitoring;
-using RagLab.Search;
+using DocAI.Llm;
+using DocAI.Monitoring;
+using DocAI.Search;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Final consolidation step (T-20): when a run finishes, its step outputs are turned

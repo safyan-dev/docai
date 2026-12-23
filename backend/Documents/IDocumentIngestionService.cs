@@ -1,6 +1,6 @@
-using RagLab.Guardrails;
+using DocAI.Guardrails;
 
-namespace RagLab.Documents;
+namespace DocAI.Documents;
 
 public sealed record IngestionResult(string? Error, string Id = "", string Name = "", int ChunkCount = 0)
 {

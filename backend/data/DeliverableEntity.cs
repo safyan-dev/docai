@@ -1,4 +1,4 @@
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 /// <summary>The persisted deliverable of a completed run (T-20). One row per run.</summary>
 public sealed class DeliverableEntity

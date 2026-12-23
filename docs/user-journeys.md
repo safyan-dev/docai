@@ -1,4 +1,4 @@
-# RAGLab — User Journeys
+# DocAI — User Journeys
 
 **Status:** DRAFT — awaiting review and approval
 **Date:** 2026-12-22

@@ -1,4 +1,4 @@
-namespace RagLab.Guardrails;
+namespace DocAI.Guardrails;
 
 /// <summary>Trust label assigned to a claim by citation verification.</summary>
 public enum TrustLabel

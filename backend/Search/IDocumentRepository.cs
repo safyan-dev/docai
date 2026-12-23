@@ -1,6 +1,6 @@
-using RagLab.Documents;
+using DocAI.Documents;
 
-namespace RagLab.Search;
+namespace DocAI.Search;
 
 /// <summary>Document CRUD: upload, list, inspect and remove documents.</summary>
 public interface IDocumentRepository

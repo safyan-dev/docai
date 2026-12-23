@@ -1,4 +1,4 @@
-# RAGLab — Implementation Status
+# DocAI — Implementation Status
 
 **Status:** DRAFT — verified against `main` on 2026-12-22
 **Suite state at pause:** 191 unit tests + 58 integration tests; **1 intermittent failure** (see §Known issues).
@@ -14,7 +14,7 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 
 | Test case | What it proved | Key files |
 |---|---|---|
-| T-00 (scaffolding) | Solution, xUnit projects, shared fakes (`FakeChatClient`/`FakeEmbeddingClient`), integration fixture | `RagLab.slnx`, `tests/RagLab.UnitTests`, `tests/RagLab.Contracts/Fakes.cs`, `tests/RagLab.IntegrationTests/RagLabApp.cs` |
+| T-00 (scaffolding) | Solution, xUnit projects, shared fakes (`FakeChatClient`/`FakeEmbeddingClient`), integration fixture | `DocAI.slnx`, `tests/DocAI.UnitTests`, `tests/DocAI.Contracts/Fakes.cs`, `tests/DocAI.IntegrationTests/DocAIApp.cs` |
 | T-01 | Chunker correctness (sizes, overlap, boundaries, edge inputs) | `backend/Documents/TokenChunker.cs` |
 | T-02 | Prompt builder invariants (KV-cache-identical system prompt, ordering, citations) | `backend/Rag/RagPromptBuilder.cs` |
 | T-03 | Memory + compaction (8-turn threshold, fold-4, summary merge) | `backend/Memory/*` |
@@ -72,7 +72,7 @@ These were built test-first against the same suite and were awaiting PR merge wh
 
 | ID | Issue | Severity | Notes |
 |---|---|---|---|
-| KI-01 | **Flaky integration test on main:** `SequentialRunTests.SequentialRun_CompletesInPlanOrder_...` — T-20's `deliverable` event races the event-sequence assertion that ends at `run.completed` | Medium — intermittent CI breaker | Remediation: update the assertion to include `deliverable` (D-14 PROPOSED) |
+| KI-01 | **Flaky integration tests on main (timing races in worker completion):** (a) `SequentialRunTests.SequentialRun_CompletesInPlanOrder_...` — T-20's `deliverable` event races the event-sequence assertion that ends at `run.completed`; (b) `RunPersistenceTests.ApprovedPlan_RunLifecycle_...` — intermittently reads `promptTokens = 0` despite `CompleteRunAsync` writing status+tokens atomically (stale-read/claim race under test timing). Both come and go between runs; neither is caused by the DocAI rename (verified textual-only change) | Medium — intermittent CI breakers | Remediation: (a) include `deliverable` in the expected sequence (D-14 PROPOSED); (b) root-cause the read path (GET run detail) for stale reads under worker writes |
 | KI-02 | **No CI** — 249 tests run locally only; regression safety depends on agent discipline | High for multi-agent work | T-33 |
 | KI-03 | Planner quality unmeasured — the product's riskiest assumption (A-02) has never been tested with real tasks | High | Phase-0 spike (D-13 PROPOSED) |
 | KI-04 | Injection defenses are structural only — behavioral compliance against real Gemini untested (A-04) | High for trust claims | T-31 |
@@ -82,6 +82,7 @@ These were built test-first against the same suite and were awaiting PR merge wh
 | KI-08 | Frontend Review/Delegate views are placeholders (T-24); chats lost on reload still true client-side (server persistence exists, rehydration not wired) | Medium | T-25/26 in-flight; T-27..29 pending |
 | KI-09 | `docs/` did not exist until this documentation phase — agents operated from conversation memory + the plan file | Process debt | This artifact set is the fix |
 | KI-10 | Migration snapshot contains `MigrationEmbeddingDimensions.cs` helper (dimension juggling from early test setup) — worth review when PDF/DOCX or schema changes resume | Low | Cosmetic |
+| KI-11 | **DocAI rename asymmetry:** the three in-flight branches (T-17/T-25/T-26) still carry `RagLab.*` namespaces and `RagLab.slnx` references; merging them needs a mechanical namespace reconciliation first (D-15 note). The GitHub remote remains `safyan-dev/rag-lab` — renaming it is a user action on GitHub and would update the git URL automatically with redirects. | Low | Decision D-16 |
 
 ## 6. Contradictions with product requirements
 

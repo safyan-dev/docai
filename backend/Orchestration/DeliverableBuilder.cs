@@ -1,9 +1,9 @@
 using System.Text;
 using System.Text.Json;
-using RagLab.Guardrails;
-using RagLab.Llm;
+using DocAI.Guardrails;
+using DocAI.Llm;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>One completed step's output, as fed to the consolidation prompt.</summary>
 public sealed record StepOutput(string StepId, PlanAgent Agent, string Output);

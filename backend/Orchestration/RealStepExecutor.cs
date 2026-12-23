@@ -1,10 +1,10 @@
 using System.Text;
 using System.Text.Json;
-using RagLab.Llm;
-using RagLab.Search;
-using RagLab.Tools;
+using DocAI.Llm;
+using DocAI.Search;
+using DocAI.Tools;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// T-16: the real step executor, replacing the T-13 scripted no-op. Builds the agent

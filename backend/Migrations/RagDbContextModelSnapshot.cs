@@ -5,11 +5,11 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Pgvector;
-using RagLab.Data;
+using DocAI.Data;
 
 #nullable disable
 
-namespace RagLab.Migrations
+namespace DocAI.Migrations
 {
     [DbContext(typeof(RagDbContext))]
     partial class RagDbContextModelSnapshot : ModelSnapshot
@@ -24,7 +24,7 @@ namespace RagLab.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("RagLab.Data.AgentExecutionEntity", b =>
+            modelBuilder.Entity("DocAI.Data.AgentExecutionEntity", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -89,7 +89,7 @@ namespace RagLab.Migrations
                     b.ToTable("agent_executions", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.ChatMessageEntity", b =>
+            modelBuilder.Entity("DocAI.Data.ChatMessageEntity", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -126,7 +126,7 @@ namespace RagLab.Migrations
                     b.ToTable("chat_messages", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.ChatSessionEntity", b =>
+            modelBuilder.Entity("DocAI.Data.ChatSessionEntity", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text")
@@ -150,7 +150,7 @@ namespace RagLab.Migrations
                     b.ToTable("chat_sessions", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.ChunkEntity", b =>
+            modelBuilder.Entity("DocAI.Data.ChunkEntity", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -191,7 +191,7 @@ namespace RagLab.Migrations
                     b.ToTable("chunks", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.DeliverableEntity", b =>
+            modelBuilder.Entity("DocAI.Data.DeliverableEntity", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
@@ -237,7 +237,7 @@ namespace RagLab.Migrations
                     b.ToTable("deliverables", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.DocumentEntity", b =>
+            modelBuilder.Entity("DocAI.Data.DocumentEntity", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text")
@@ -262,7 +262,7 @@ namespace RagLab.Migrations
                         });
                 });
 
-            modelBuilder.Entity("RagLab.Data.PlanEntity", b =>
+            modelBuilder.Entity("DocAI.Data.PlanEntity", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text")
@@ -295,7 +295,7 @@ namespace RagLab.Migrations
                     b.ToTable("plans", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.RunEntity", b =>
+            modelBuilder.Entity("DocAI.Data.RunEntity", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("text")
@@ -344,9 +344,9 @@ namespace RagLab.Migrations
                     b.ToTable("runs", (string)null);
                 });
 
-            modelBuilder.Entity("RagLab.Data.AgentExecutionEntity", b =>
+            modelBuilder.Entity("DocAI.Data.AgentExecutionEntity", b =>
                 {
-                    b.HasOne("RagLab.Data.RunEntity", "Run")
+                    b.HasOne("DocAI.Data.RunEntity", "Run")
                         .WithMany("Executions")
                         .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -355,9 +355,9 @@ namespace RagLab.Migrations
                     b.Navigation("Run");
                 });
 
-            modelBuilder.Entity("RagLab.Data.ChatMessageEntity", b =>
+            modelBuilder.Entity("DocAI.Data.ChatMessageEntity", b =>
                 {
-                    b.HasOne("RagLab.Data.ChatSessionEntity", "Session")
+                    b.HasOne("DocAI.Data.ChatSessionEntity", "Session")
                         .WithMany("Messages")
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -366,9 +366,9 @@ namespace RagLab.Migrations
                     b.Navigation("Session");
                 });
 
-            modelBuilder.Entity("RagLab.Data.ChunkEntity", b =>
+            modelBuilder.Entity("DocAI.Data.ChunkEntity", b =>
                 {
-                    b.HasOne("RagLab.Data.DocumentEntity", "Document")
+                    b.HasOne("DocAI.Data.DocumentEntity", "Document")
                         .WithMany("Chunks")
                         .HasForeignKey("DocumentId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -377,18 +377,18 @@ namespace RagLab.Migrations
                     b.Navigation("Document");
                 });
 
-            modelBuilder.Entity("RagLab.Data.DeliverableEntity", b =>
+            modelBuilder.Entity("DocAI.Data.DeliverableEntity", b =>
                 {
-                    b.HasOne("RagLab.Data.RunEntity", null)
+                    b.HasOne("DocAI.Data.RunEntity", null)
                         .WithMany()
                         .HasForeignKey("RunId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("RagLab.Data.RunEntity", b =>
+            modelBuilder.Entity("DocAI.Data.RunEntity", b =>
                 {
-                    b.HasOne("RagLab.Data.PlanEntity", "Plan")
+                    b.HasOne("DocAI.Data.PlanEntity", "Plan")
                         .WithMany("Runs")
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -397,22 +397,22 @@ namespace RagLab.Migrations
                     b.Navigation("Plan");
                 });
 
-            modelBuilder.Entity("RagLab.Data.ChatSessionEntity", b =>
+            modelBuilder.Entity("DocAI.Data.ChatSessionEntity", b =>
                 {
                     b.Navigation("Messages");
                 });
 
-            modelBuilder.Entity("RagLab.Data.DocumentEntity", b =>
+            modelBuilder.Entity("DocAI.Data.DocumentEntity", b =>
                 {
                     b.Navigation("Chunks");
                 });
 
-            modelBuilder.Entity("RagLab.Data.PlanEntity", b =>
+            modelBuilder.Entity("DocAI.Data.PlanEntity", b =>
                 {
                     b.Navigation("Runs");
                 });
 
-            modelBuilder.Entity("RagLab.Data.RunEntity", b =>
+            modelBuilder.Entity("DocAI.Data.RunEntity", b =>
                 {
                     b.Navigation("Executions");
                 });

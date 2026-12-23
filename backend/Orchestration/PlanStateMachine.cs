@@ -1,4 +1,4 @@
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Lifecycle states of a plan's approval gate (FR-03).
