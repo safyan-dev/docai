@@ -36,6 +36,8 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 | T-14 | Per-run event hub + SSE: snapshot-then-live, bounded replay, monotonic sequence, isolation | `backend/Monitoring/EventHub.cs`, `GET /api/runs/{id}/events` |
 | T-15 | Tool registry: allowlist enforcement, call logging, structured errors; read-only catalog | `backend/Tools/*` |
 | T-16 | Sequential step runner: strict order, context chaining (step N output in step N+1's prompt), fail-fast, `RealStepExecutor` | `backend/Orchestration/StepRunner.cs`, `RealStepExecutor.cs` |
+| T-17 | Retry policy: per-step MaxAttempts/BackoffSeconds, `step.retrying` events, prior-failure feedback into the retry prompt, fail-fast with the LAST error | `backend/Orchestration/StepRunner.cs`, `RetryPolicy` in `PlanSchema.cs` |
+| T-18 | Bounded parallel ready-set: steps whose dependencies all succeeded run concurrently (cap injectable, default 3 per D-03), dependents wait for the next wave, retry semantics preserved per step, fail-fast skips remaining, monotonic `run.progress` | `backend/Orchestration/StepRunner.cs` |
 | T-20 | Consolidation → deliverable: report with per-claim citations, verification legend, `deliverables` table + migration, download endpoint | `backend/Orchestration/DeliverableBuilder.cs`, `DbDeliverableStore`, `Migrations/...AddDeliverables` |
 | T-21 | Citation verifier: resolvable citations, conservative Verified, Unverified reasons, Conflicting quotes — deterministic, no LLM | `backend/Guardrails/CitationParser.cs`, `CitationVerifier.cs`, `Claim.cs` |
 | T-22 | Injection defenses: heuristic scanner at ingest + data-fenced prompt builder | `backend/Guardrails/InjectionScanner.cs`, `GuardedPromptBuilder.cs` |
@@ -63,7 +65,7 @@ These were built test-first against the same suite and were awaiting PR merge wh
 
 ## 4. Not started
 
-- **T-18** Bounded parallel ready-set (cap 2–3)
+- ~~**T-18** Bounded parallel ready-set (cap 2–3)~~ — implemented (see §2)
 - **T-19** Cancel at step boundary
 - **T-23** Token/cost rollups (durations, cost estimate) — partial rollups already exist (T-13/T-16)
 - **T-27** Run monitor timeline (frontend)
