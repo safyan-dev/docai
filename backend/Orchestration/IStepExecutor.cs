@@ -1,8 +1,9 @@
 namespace RagLab.Orchestration;
 
 /// <summary>
-/// Seam between the run worker and step execution. T-13 ships a scripted no-op
-/// implementation; the real agent executor arrives with T-16.
+/// Seam between the run worker and step execution. T-16 wires the real agent
+/// executor (<see cref="RealStepExecutor"/>); the scripted <see cref="NoOpStepExecutor"/>
+/// stays available to unit tests.
 /// </summary>
 public interface IStepExecutor
 {
