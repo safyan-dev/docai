@@ -283,7 +283,10 @@ public sealed class RunPersistenceTests(DocAIApp app) : IAsyncLifetime
             Assert.Equal("cancelled", run.GetProperty("status").GetString());
             var executions = run.GetProperty("executions").EnumerateArray().ToList();
             Assert.Equal(2, executions.Count);
-            Assert.Equal("succeeded", executions[0].GetProperty("status").GetString());
+            // T-19 refined this step's outcome: the in-flight attempt is aborted via the
+            // run's cancellation token, so its partial result is discarded and the row
+            // settles as skipped (was: completed-then-committed under T-13).
+            Assert.Equal("skipped", executions[0].GetProperty("status").GetString());
             Assert.Equal("skipped", executions[1].GetProperty("status").GetString());
 
             var types = await ReadEventTypesAsync(runId);
