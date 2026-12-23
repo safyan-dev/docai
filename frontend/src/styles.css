@@ -882,3 +882,223 @@ button { font-family: inherit; }
   .chat-surface { padding: var(--sp-6) var(--sp-4); }
   .composer { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 }
+
+/* ---- M-04 plan card (§7.4, T-35) ---------------------------------------------- */
+
+.plan-card {
+  max-width: 66ch;
+  padding: var(--sp-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+}
+.plan-card.settled { color: var(--ink-2); }
+.plan-head { margin-bottom: var(--sp-3); }
+.plan-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-title-size);
+  line-height: var(--text-title-lh);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.plan-goal {
+  margin: 0 0 var(--sp-1);
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+  overflow-wrap: break-word;
+}
+.plan-id {
+  font-family: var(--font-mono);
+  font-size: var(--font-mono-size);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.plan-scope {
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+}
+.plan-state-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: 0 0 var(--sp-3);
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  font-weight: 500;
+}
+.plan-steps {
+  list-style: none;
+  margin: 0 0 var(--sp-3);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.plan-step {
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--surface-tint);
+  border-radius: var(--r-panel);
+}
+.plan-step.skeleton { min-height: 64px; }
+.plan-step-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+}
+.plan-step-num {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-meta-size);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.plan-step-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--text-body-size);
+  overflow-wrap: break-word;
+}
+/* Capability tag: tinted bg + dark text (never white-on-fill, §10.1). */
+.cap-tag {
+  flex: none;
+  padding: 1px var(--sp-2);
+  background: var(--accent-soft);
+  color: var(--ink-2);
+  border-radius: var(--r-ctl);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-lh);
+  font-weight: 600;
+}
+.plan-step-meta {
+  margin: var(--sp-1) 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+  overflow-wrap: break-word;
+}
+.plan-instr-label {
+  display: block;
+  margin: var(--sp-2) 0 var(--sp-1);
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+.plan-instr {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  resize: vertical;
+  overflow-wrap: break-word;
+}
+.plan-instr:disabled { color: var(--ink-2); }
+.plan-instr-readonly {
+  margin: var(--sp-1) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--ink-2);
+}
+.plan-step-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.plan-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  font-weight: 500;
+  cursor: pointer;
+}
+.plan-step-btn:hover:not(:disabled) { border-color: var(--line-strong); color: var(--ink); }
+.plan-step-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.plan-more { margin-top: 0; }
+.plan-gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  font-weight: 500;
+}
+.plan-frozen .plan-notice,
+.plan-notice {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+}
+.plan-error-block { margin-top: var(--sp-3); }
+.plan-error {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-radius: var(--r-panel);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+  overflow-wrap: break-word;
+}
+.plan-recovery {
+  margin: var(--sp-2) 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-meta-size);
+}
+.plan-old summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-meta-size); font-weight: 500; }
+.plan-old .plan-steps { margin-top: var(--sp-2); }
+
+/* M-01 task variant: the "You asked DocAI to plan:" marker.
+   ink-2, not ink-3 — the marker sits on --accent-soft, where ink-3 drops to
+   4.68:1 in dark mode (measured); ink-2 clears 7:1 in both themes. */
+.user-task-mark {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-lh);
+  font-weight: 600;
+}
+
+/* Composer: Tier-1 intent suggestion chip (non-blocking) */
+.composer-suggest {
+  margin-bottom: var(--sp-2);
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  gap: var(--sp-2);
+}
+.composer-suggest .linkish { margin-top: 0; flex: none; }
+
+/* "Run started" handoff line (T-36 replaces this with the live run card) */
+.run-start-line {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-meta-size);
+  line-height: var(--text-meta-lh);
+}
+
+/* iOS Safari: step instruction editors ≥16px below 640px to prevent zoom */
+@media (max-width: 640px) {
+  .plan-instr { font-size: 16px; }
+}

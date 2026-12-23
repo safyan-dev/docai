@@ -54,12 +54,16 @@ export function writeRailOpen(open) {
 //   docs      M-02 upload batch, one row per file
 //   assistant M-03 streaming answer (content/trace/stats), "stopped" marker
 //   system    M-08a teach | M-08b restore | M-08c error (+ Try again) | M-08d note
+//   plan      M-04 plan-proposal card (T-35; state lives in plans[msgId])
+//   run       "Run started" placeholder line (T-35); T-36 replaces its render
+//             with the live M-05 card (carries { runId, planId, planMsgId, goal })
 export const initialWorkspaceState = {
   docs: [],            // [{ id, name, chunks, uploadedAt }] — live from GET /api/docs
   sessionId: null,     // persisted localStorage id (set in initWorkspaceState)
   messages: [],        // the one session stream, in conversation order
   busy: false,         // a chat response is streaming/revealing
   uploading: false,    // a document upload batch is in flight
+  planning: false,     // a plan creation is in flight (T-35 fast path)
   input: "",           // composer value
   planToggle: false,   // "Plan a run" switch (T-34 renders it; T-35 wires the plan path)
   scope: { mode: "all", ids: [] }, // chat retrieval scope ([] = all documents)
@@ -83,6 +87,7 @@ export const initialWorkspaceState = {
     runId: null,       // run started from this plan (T-29 frozen-plan notice)
   },
   review: initReviewState(),  // T-27..T-29 slice kept for T-36 (run-card rebuild)
+  plans: {},           // T-35 plan-card slice: { [msgId]: initPlanCard() } — M-04 state keyed by message id
 };
 
 export function initReviewState() {
@@ -96,6 +101,26 @@ export function initReviewState() {
     tasks: [],          // task-list slice: [{ id, planId, status, error, startedAt, ... }] (kept for T-36)
     taskFilter: "all",  // 'all' | 'running' | 'completed' | 'failed' | 'cancelled'
     activeTab: "timeline", // 'timeline' | 'findings'
+  };
+}
+
+// T-35 M-04 plan-card state (spec §7.4), keyed by the stream message id. The
+// card owns everything the approval-gate walk needs: the captured task brief
+// and scope (regenerate re-plans from them), plan id/record, local step edits,
+// and the run-gate outcome.
+export function initPlanCard() {
+  return {
+    status: "planning", // 'planning' | 'proposed' | 'submitting' | 'approved' | 'discarded' | 'error'
+    superseded: false,  // regenerate: the old card collapses to head + L2 read-only steps
+    taskText: "",       // brief captured at plan time (regenerate re-POSTs it)
+    scopeDocIds: null,  // null = all documents (captured from composer scope at plan time)
+    planId: null,
+    plan: null,         // camelCase PlanDocument from POST /api/tasks
+    edits: {},          // { [stepId]: { instruction } } — local card edits only
+    error: null,        // planning failure (POST /api/tasks 400/502)
+    runNotice: null,    // visible 409 / approval-pending message from the run gate
+    runId: null,        // run started from this plan (frozen guard + gate line)
+    submittedAt: null,  // set once a run request has been made
   };
 }
 
@@ -343,6 +368,138 @@ export function reducer(state, action) {
       return { ...state, review: { ...state.review, taskFilter: action.filter } };
     case "REVIEW_TAB_SET":
       return { ...state, review: { ...state.review, activeTab: action.tab } };
+    // -- T-35 plan cards (M-04, keyed by message id; all action types use the
+    //    plan/ prefix; T-36 adds run/ actions beside them) --
+    case "plan/planning":
+      return { ...state, planning: action.value };
+    case "plan/append": {
+      const card = initPlanCard();
+      card.taskText = action.taskText;
+      card.scopeDocIds = action.scopeDocIds ?? null;
+      if (action.carryEdits) card.edits = action.carryEdits;
+      return { ...state, plans: { ...state.plans, [action.msgId]: card } };
+    }
+    case "plan/ready": {
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      // Best-effort edit carry-over (regenerate): local instruction edits
+      // survive only where the planner reused the same step id.
+      const edits = {};
+      for (const step of action.plan?.steps ?? []) {
+        if (card.edits[step.id]) edits[step.id] = card.edits[step.id];
+      }
+      return {
+        ...state,
+        plans: {
+          ...state.plans,
+          [action.msgId]: { ...card, status: "proposed", planId: action.planId, plan: action.plan, edits, error: null },
+        },
+      };
+    }
+    case "plan/failed": {
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, status: "error", error: action.error } } };
+    }
+    case "plan/edit": {
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      return {
+        ...state,
+        plans: {
+          ...state.plans,
+          [action.msgId]: { ...card, edits: { ...card.edits, [action.stepId]: { instruction: action.instruction } } },
+        },
+      };
+    }
+    case "plan/step-add": {
+      const card = state.plans[action.msgId];
+      if (!card?.plan) return state;
+      const steps = [...card.plan.steps];
+      let n = steps.length;
+      let id = `local-${n}`;
+      while (steps.some(s => s.id === id)) id = `local-${++n}`;
+      const prev = steps[steps.length - 1];
+      steps.push({
+        id,
+        agent: "retriever",
+        title: "New step",
+        instruction: "Describe what this step should do.",
+        dependsOn: prev ? [prev.id] : [],
+        inputScope: { documentIds: [...(card.scopeDocIds ?? [])] },
+        tools: [],
+      });
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, plan: { ...card.plan, steps } } } };
+    }
+    case "plan/step-delete": {
+      const card = state.plans[action.msgId];
+      if (!card?.plan) return state;
+      const steps = card.plan.steps.filter(s => s.id !== action.stepId);
+      const edits = { ...card.edits };
+      delete edits[action.stepId];
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, plan: { ...card.plan, steps }, edits } } };
+    }
+    case "plan/step-move": {
+      const card = state.plans[action.msgId];
+      if (!card?.plan) return state;
+      const steps = [...card.plan.steps];
+      const i = steps.findIndex(s => s.id === action.stepId);
+      const j = i + action.dir;
+      if (i < 0 || j < 0 || j >= steps.length) return state;
+      [steps[i], steps[j]] = [steps[j], steps[i]];
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, plan: { ...card.plan, steps } } } };
+    }
+    case "plan/approve-start": {
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, status: "submitting", error: null, runNotice: null } } };
+    }
+    case "plan/run-result": {
+      // A failed run-gate outcome: the card stays editable (proposed) and the
+      // message surfaces in its error slot. Success goes through plan/run-started.
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      return {
+        ...state,
+        plans: {
+          ...state.plans,
+          [action.msgId]: {
+            ...card,
+            status: "proposed",
+            submittedAt: action.submittedAt ?? card.submittedAt,
+            runNotice: action.runNotice ?? card.runNotice,
+            error: action.error ?? null,
+          },
+        },
+      };
+    }
+    case "plan/run-started": {
+      // Run-start handoff (the T-36 contract): the card freezes into its
+      // approved state and the run reference lands in the stream as a minimal
+      // kind:"run" message carrying { runId, planId, planMsgId, goal } —
+      // T-36 replaces that message's rendering with the live M-05 card and
+      // can resolve the frozen plan/scope via state.plans[planMsgId].
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      return {
+        ...state,
+        messages: [...state.messages, action.runMsg],
+        plans: {
+          ...state.plans,
+          [action.msgId]: { ...card, status: "approved", runId: action.runId, submittedAt: action.submittedAt, runNotice: null },
+        },
+      };
+    }
+    case "plan/discard": {
+      const card = state.plans[action.msgId];
+      if (!card) return state;
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, status: "discarded", error: null, runNotice: null } } };
+    }
+    case "plan/supersede": {
+      const card = state.plans[action.msgId];
+      if (!card || card.superseded) return state;
+      return { ...state, plans: { ...state.plans, [action.msgId]: { ...card, superseded: true } } };
+    }
     default:
       return state;
   }

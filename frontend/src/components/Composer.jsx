@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 
 // Composer (spec §8.2). Row 1: scope summary + popover (native checkboxes).
-// Row 2: the "Plan a run" switch — T-34 ships the toggle only (correct
-// switch semantics and the "Plan this" label swap); the plan-card path
-// (POST /api/tasks -> M-04) is T-35, so a toggle-on submit currently sends
-// the text as a plain question. Row 3: labeled textarea + submit.
+// Row 2: the "Plan a run" switch — when on, submitting calls POST /api/tasks
+// (the fast path, T-35); a Tier-1 intent suggestion chip appears when the
+// draft matches delegation phrasing (non-blocking; Enter still sends a plain
+// question until the toggle is on). Row 3: labeled textarea + submit.
 // Enter sends, Shift+Enter newlines, Cmd/Ctrl+Enter submits respecting the
 // toggle; paste with files creates an M-02 upload batch.
 export default function Composer({
-  input, setInput, send, stopStream, busy, uploading,
+  input, setInput, send, stopStream, busy, planning, uploading,
   planToggle, setPlanToggle, scope, docs, toggleScopeDoc, setScopeAll,
   announce, uploadFiles, inputRef, formRef,
 }) {
@@ -66,6 +66,13 @@ export default function Composer({
   const streaming = busy;
   const submitLabel = planToggle ? "Plan this" : "Send";
   const scopeCount = scope.mode === "all" ? docs.length : scope.ids.length;
+  // Tier-1 intent suggestion (spec §7.4, DECISION): imperative verb + collective
+  // scope phrasing suggests the fast path. Non-blocking — pressing the chip
+  // enables the toggle; Enter still sends a plain question (safe default).
+  const suggestsPlan =
+    !planToggle &&
+    /\b(analy[sz]e|compar[ei]|synthesi[sz]e|summari[sz]e|extract|draft)\b/i.test(input) &&
+    /\b(all|both|these|every|each|documents?|parallel)\b/i.test(input);
 
   return (
     <form className="composer" onSubmit={submit} ref={formRef}>
@@ -112,6 +119,14 @@ export default function Composer({
           Plan a run
         </button>
       </div>
+      {suggestsPlan && (
+        <div className="composer-row composer-suggest">
+          <span>This sounds like a task to delegate.</span>
+          <button type="button" className="linkish" onClick={() => setPlanToggle(true)}>
+            Plan this instead
+          </button>
+        </div>
+      )}
       <div className="composer-row composer-input-row">
         <label className="composer-label" htmlFor="composer-message">Message</label>
         <textarea
@@ -133,7 +148,7 @@ export default function Composer({
             <button type="button" className="btn-quiet" onClick={stopStream}>Stop</button>
           </>
         ) : (
-          <button type="submit" className="btn-primary" disabled={uploading}>{submitLabel}</button>
+          <button type="submit" className="btn-primary" disabled={uploading || planning}>{submitLabel}</button>
         )}
       </div>
     </form>
