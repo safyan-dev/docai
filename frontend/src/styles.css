@@ -1070,10 +1070,12 @@ button { font-family: inherit; }
 .plan-old summary { cursor: pointer; color: var(--ink-2); font-size: var(--text-meta-size); font-weight: 500; }
 .plan-old .plan-steps { margin-top: var(--sp-2); }
 
-/* M-01 task variant: the "You asked DocAI to plan:" marker */
+/* M-01 task variant: the "You asked DocAI to plan:" marker.
+   ink-2, not ink-3 — the marker sits on --accent-soft, where ink-3 drops to
+   4.68:1 in dark mode (measured); ink-2 clears 7:1 in both themes. */
 .user-task-mark {
   display: block;
-  color: var(--ink-3);
+  color: var(--ink-2);
   font-size: var(--text-label-size);
   line-height: var(--text-label-lh);
   font-weight: 600;

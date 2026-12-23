@@ -166,7 +166,7 @@ export default function ChatWorkspace({ ws }) {
                           message carries runId/planId/planMsgId/goal). */}
                       {m.kind === "run" && (
                         <p className="run-start-line">
-                          Run started — run <span className="plan-id" translate="no">{m.runId?.slice(0, 8)}</span> ({m.goal})
+                          Run started: run <span className="plan-id" translate="no">{m.runId?.slice(0, 8)}</span> ({m.goal})
                         </p>
                       )}
                       {m.kind === "system" && <SystemMessage msg={m} ws={ws} />}
