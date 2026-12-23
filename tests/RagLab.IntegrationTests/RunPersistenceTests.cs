@@ -62,6 +62,18 @@ public sealed class RunPersistenceTests(RagLabApp app) : IAsyncLifetime
         return (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("runId").GetString()!;
     }
 
+    static async Task WaitForDeliverableAsync(HttpClient client, string runId)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (DateTime.UtcNow < deadline)
+        {
+            if ((await client.GetAsync($"/api/runs/{runId}/deliverable")).StatusCode == HttpStatusCode.OK)
+                return;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException($"run {runId} never produced a deliverable within 10s");
+    }
+
     static async Task<(HttpStatusCode Status, string Error)> ReadErrorAsync(HttpResponseMessage response)
     {
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
@@ -148,6 +160,9 @@ public sealed class RunPersistenceTests(RagLabApp app) : IAsyncLifetime
         Assert.Equal(20, run.GetProperty("promptTokens").GetInt32());
         Assert.Equal(10, run.GetProperty("completionTokens").GetInt32());
 
+        // T-20: every completed run also gets a consolidated deliverable
+        await WaitForDeliverableAsync(app.Client, runId);
+
         var executions = run.GetProperty("executions").EnumerateArray().ToList();
         Assert.Equal(2, executions.Count);
         Assert.Equal(["s1", "s2"], executions.Select(e => e.GetProperty("stepId").GetString()).ToArray());
@@ -159,11 +174,12 @@ public sealed class RunPersistenceTests(RagLabApp app) : IAsyncLifetime
 
         var types = await ReadEventTypesAsync(runId);
         Assert.Equal(
-        [
+            [
             "run.started",
             "step.started", "step.output", "run.progress",
             "step.started", "step.output", "run.progress",
             "run.completed",
+            "deliverable",
         ], types);
 
         var list = await app.Client.GetFromJsonAsync<JsonElement>("/api/runs?status=completed");

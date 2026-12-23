@@ -77,6 +77,7 @@ public sealed class MigrationTests(RagLabApp app) : IAsyncLifetime
         Assert.Contains("plans", tables);
         Assert.Contains("runs", tables);
         Assert.Contains("agent_executions", tables);
+        Assert.Contains("deliverables", tables);
     }
 
     [Fact]

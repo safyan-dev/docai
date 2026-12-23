@@ -98,7 +98,7 @@ public sealed class RagLabApp : IAsyncLifetime
         var dbFactory = Services.GetRequiredService<IDbContextFactory<RagDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE documents, chunks, chat_sessions, chat_messages, plans, runs, agent_executions CASCADE");
+            "TRUNCATE documents, chunks, chat_sessions, chat_messages, plans, runs, agent_executions, deliverables CASCADE");
         FakeEmbeddings.Vectors.Clear();
         Embeddings.BatchSizes.Clear();
         Chat.Inner = new FakeChatClient();

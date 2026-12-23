@@ -18,7 +18,8 @@ public sealed class RunWorker(
     IStepExecutor stepExecutor,
     EventHub eventHub,
     RunQueue runQueue,
-    ILogger<RunWorker> logger) : BackgroundService
+    ILogger<RunWorker> logger,
+    IConsolidator? consolidator = null) : BackgroundService
 {
     public const string RecoveryError = "recovered after restart";
 
@@ -104,6 +105,30 @@ public sealed class RunWorker(
         // T-16: the sequential step loop lives in StepRunner so later cases
         // (T-17 retries, T-18 parallelism, T-19 cancel boundaries) extend it.
         var runner = new StepRunner(runStore, stepExecutor, eventHub);
-        await runner.ExecuteStepsAsync(runId, steps, executions, cancellationToken);
+        if (await runner.ExecuteStepsAsync(runId, steps, executions, cancellationToken))
+        {
+            // T-20: consolidate the completed run's step outputs into its verified deliverable.
+            await ConsolidateAsync(runId, cancellationToken);
+        }
+    }
+
+    // T-20 (additive hook): once every step succeeded and the run completed, consolidate
+    // the step outputs into the run's verified deliverable. No-op when no consolidator
+    // is bound (unit-test fakes); failures never fail the already-completed run.
+    async Task ConsolidateAsync(string runId, CancellationToken cancellationToken)
+    {
+        if (consolidator is null) return;
+        try
+        {
+            await consolidator.ConsolidateAsync(runId, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Run {RunId} deliverable consolidation failed", runId);
+        }
     }
 }

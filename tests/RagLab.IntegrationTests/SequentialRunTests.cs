@@ -142,9 +142,13 @@ public sealed class SequentialRunTests(RagLabApp app) : IAsyncLifetime
             ["done-s1", "done-s2", "done-s3"],
             executions.Select(e => e.GetProperty("output").GetString()).ToArray());
 
-        // Strict order + context chaining: each recorded prompt belongs to the next
-        // step and carries the previous step's output (and the scoped doc chunks).
-        Assert.Equal(StepIds, chat.Requests.Select(r => StepIdInPrompt
+        // Strict order + context chaining: each recorded STEP prompt belongs to the next
+        // step and carries the previous step's output (and the scoped doc chunks). The
+        // consolidator (T-20) also calls the chat client afterwards — filter to prompts
+        // that carry a step id.
+        Assert.Equal(StepIds, chat.Requests
+            .Where(r => StepIdInPrompt.IsMatch(r.First(m => m.Role == "system").Content))
+            .Select(r => StepIdInPrompt
             .Match(r.First(m => m.Role == "system").Content).Groups[1].Value).ToArray());
         Assert.Contains("collect the context", StepPrompt(chat.Requests[0]));
         Assert.Contains("ZEBRA-CONTEXT-MARKER", StepPrompt(chat.Requests[0]));

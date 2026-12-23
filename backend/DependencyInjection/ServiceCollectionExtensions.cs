@@ -72,6 +72,10 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<RunQueue>();
         services.AddHostedService<RunWorker>();
 
+        // T-20: deliverable consolidation of completed runs.
+        services.AddSingleton<IDeliverableStore, DbDeliverableStore>();
+        services.AddSingleton<IConsolidator, ReportConsolidator>();
+
         return services;
     }
 }
