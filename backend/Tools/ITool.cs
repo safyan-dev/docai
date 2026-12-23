@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>
 /// A tool the agent can invoke. Tools are read-only by contract: they must not

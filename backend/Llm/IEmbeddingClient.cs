@@ -1,4 +1,4 @@
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public interface IEmbeddingClient
 {

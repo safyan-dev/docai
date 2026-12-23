@@ -1,4 +1,4 @@
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 /// <summary>
 /// Migration code is static and cannot reach app configuration, but the vector column

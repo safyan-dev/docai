@@ -1,7 +1,7 @@
 using System.Text.Json;
-using RagLab.Search;
+using DocAI.Search;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>Read-only access to a single stored document chunk by index.</summary>
 public sealed class ReadDocChunkTool(IDocumentRepository documents) : ITool

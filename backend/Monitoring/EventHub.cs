@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Threading.Channels;
 
-namespace RagLab.Monitoring;
+namespace DocAI.Monitoring;
 
 /// <summary>
 /// FR-07 slice 1: per-run event hub. Publishes run events to a bounded buffer per run

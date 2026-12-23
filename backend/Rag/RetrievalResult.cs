@@ -1,5 +1,5 @@
-using RagLab.Search;
+using DocAI.Search;
 
-namespace RagLab.Rag;
+namespace DocAI.Rag;
 
 public sealed record RetrievalResult(string Context, IReadOnlyList<RetrievedChunk> Sources);

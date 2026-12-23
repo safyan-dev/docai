@@ -1,4 +1,4 @@
-namespace RagLab.Memory;
+namespace DocAI.Memory;
 
 public interface ISessionStore
 {

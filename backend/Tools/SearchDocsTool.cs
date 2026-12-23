@@ -1,8 +1,8 @@
 using System.Text.Json;
-using RagLab.Llm;
-using RagLab.Search;
+using DocAI.Llm;
+using DocAI.Search;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>Read-only semantic search over indexed document chunks.</summary>
 public sealed class SearchDocsTool(IEmbeddingClient embeddings, IVectorSearch search) : ITool

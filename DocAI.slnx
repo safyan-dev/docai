@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/DocAI.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DocAI.Contracts/DocAI.Contracts.csproj" />
+    <Project Path="tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj" />
+    <Project Path="tests/DocAI.UnitTests/DocAI.UnitTests.csproj" />
+  </Folder>
+</Solution>

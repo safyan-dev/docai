@@ -1,6 +1,6 @@
 using System.Threading.Channels;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Queue of run ids awaiting pickup. POST /api/plans/{id}/runs enqueues here and

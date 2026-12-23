@@ -1,4 +1,4 @@
-namespace RagLab.Documents;
+namespace DocAI.Documents;
 
 public sealed class TokenChunker : ITextChunker
 {

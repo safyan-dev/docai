@@ -3,23 +3,23 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Pgvector.EntityFrameworkCore;
-using RagLab.Configuration;
-using RagLab.Data;
-using RagLab.Documents;
-using RagLab.Guardrails;
-using RagLab.Llm;
-using RagLab.Memory;
-using RagLab.Monitoring;
-using RagLab.Orchestration;
-using RagLab.Rag;
-using RagLab.Search;
-using RagLab.Tools;
+using DocAI.Configuration;
+using DocAI.Data;
+using DocAI.Documents;
+using DocAI.Guardrails;
+using DocAI.Llm;
+using DocAI.Memory;
+using DocAI.Monitoring;
+using DocAI.Orchestration;
+using DocAI.Rag;
+using DocAI.Search;
+using DocAI.Tools;
 
-namespace RagLab.DependencyInjection;
+namespace DocAI.DependencyInjection;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddRagLab(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddDocAI(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<LlmOptions>(configuration.GetSection(LlmOptions.SectionName));
 

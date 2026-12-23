@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 public static class PlanToolCatalog
 {

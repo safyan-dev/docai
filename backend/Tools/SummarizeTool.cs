@@ -1,8 +1,8 @@
 using System.Text.Json;
-using RagLab.Llm;
-using RagLab.Search;
+using DocAI.Llm;
+using DocAI.Search;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>Read-only summarization of raw text or stored document chunks via the chat client.</summary>
 public sealed class SummarizeTool(IChatClient chat, IDocumentRepository documents) : ITool

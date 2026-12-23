@@ -2,11 +2,11 @@
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using Pgvector;
-using RagLab.Data;
+using DocAI.Data;
 
 #nullable disable
 
-namespace RagLab.Migrations
+namespace DocAI.Migrations
 {
     /// <inheritdoc />
     public partial class InitialCreate : Migration

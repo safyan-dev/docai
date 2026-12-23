@@ -1,4 +1,4 @@
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Seam between the run worker and step execution. T-16 wires the real agent
@@ -7,8 +7,14 @@ namespace RagLab.Orchestration;
 /// </summary>
 public interface IStepExecutor
 {
-    Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default);
+    Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// T-17: context of a step's failed attempt, fed back into the retry invocation so the
+/// agent can correct course — the attempt number, the error, and any partial output.
+/// </summary>
+public sealed record StepFailureContext(int Attempt, string Error, string? Output);
 
 public sealed record StepExecutionResult(
     bool Succeeded,
@@ -20,7 +26,8 @@ public sealed record StepExecutionResult(
 /// <summary>Scripted placeholder executor: every step succeeds with canned output and fake usage.</summary>
 public sealed class NoOpStepExecutor : IStepExecutor
 {
-    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default) =>
+    public Task<StepExecutionResult> ExecuteAsync(
+        PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(new StepExecutionResult(
             Succeeded: true,
             Output: $"step output: {execution.StepId}",

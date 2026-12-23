@@ -1,6 +1,6 @@
-using RagLab.Monitoring;
+using DocAI.Monitoring;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// BackgroundService that processes pending runs: claims them via the optimistic CAS in
