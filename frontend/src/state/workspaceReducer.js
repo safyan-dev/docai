@@ -3,8 +3,8 @@
 // #/delegate, #/review/:taskId) is parsed here; the mode and selected review
 // task survive a reload because they are re-derived from location.hash on init.
 
-// Modes: 'ask' (per-doc chat, fully functional) | 'delegate' (placeholder,
-// T-26) | 'review' (placeholder shell, T-28).
+// Modes: 'ask' (per-doc chat, fully functional) | 'delegate' (composer +
+// editable plan cards, T-26) | 'review' (placeholder shell, T-28).
 export function parseHash(hash) {
   const path = hash.replace(/^#\/?/, "");
   if (path.startsWith("delegate")) return { mode: "delegate", reviewTaskId: null };
@@ -28,11 +28,17 @@ export const initialWorkspaceState = {
   busy: false,         // a chat response is streaming/revealing
   uploading: false,    // a document upload/embed is in flight
   input: "",           // chat composer value
-  // Ask scope (T-25): which documents the chat retrieves from.
-  // mode 'all' = "All documents" = NO documentIds in the chat request (the
-  // server already treats a missing DocumentIds as no filter — today's
-  // behavior, preserved exactly). mode 'custom' + ids = filtered retrieval.
-  askScope: { mode: "all", ids: [] },
+  delegate: {          // T-26 delegate mode: composer -> plan -> approve & run
+    taskText: "",
+    scope: [],         // selected documentIds; [] = all documents
+    planId: null,
+    plan: null,        // camelCase PlanDocument returned by POST /api/tasks
+    edits: {},         // { [stepId]: { instruction } } — local card edits only
+    status: "editing", // 'editing' | 'submitting' | 'submitted' | 'error'
+    error: null,       // composer/plan error message
+    runNotice: null,   // visible 409 / approval-pending message from the run gate
+    submittedAt: null, // ISO timestamp; set once a run request has been made
+  },
 };
 
 export function initWorkspaceState() {
@@ -58,9 +64,17 @@ Action shapes (type -> payload):
   DRAWER_CLOSE     {}
   ROUTE_PARSED     { mode, reviewTaskId }           apply parseHash(location.hash)
   DOC_REMOVED      { docId }                        drop chat + active/ drawer references
-  SCOPE_ALL        {}                               askScope -> "All documents" (no filter)
-  SCOPE_TOGGLE_DOC { docId, activeDocId }           toggle one doc in the custom scope;
-                                                    leaving 'all' seeds ids with the active doc
+  -- delegate (T-26) --
+  DELEGATE_TASK_SET    { value }                    task brief text
+  DELEGATE_SCOPE_TOGGLE{ docId }                    toggle a document in the run scope
+  DELEGATE_STATUS_SET  { status, error? }           editing | submitting | submitted | error
+  DELEGATE_PLAN_SET    { planId, plan }             install returned plan (submit or regenerate);
+                                                    local edits survive only where step ids match
+  DELEGATE_STEP_EDIT   { stepId, instruction }      edit one card's instruction
+  DELEGATE_STEP_ADD    {}                           append a local step card with default instruction
+  DELEGATE_STEP_DELETE { stepId }
+  DELEGATE_STEP_MOVE   { stepId, dir }              dir -1 = up, +1 = down
+  DELEGATE_RUN_RESULT  { submittedAt, runNotice? }  frozen banner timestamp + optional 409 notice
 */
 export function reducer(state, action) {
   switch (action.type) {
@@ -136,22 +150,95 @@ export function reducer(state, action) {
             : state.drawer,
       };
     }
-    case "SCOPE_ALL":
-      return { ...state, askScope: { mode: "all", ids: [] } };
-    case "SCOPE_TOGGLE_DOC": {
-      if (state.askScope.mode === "all") {
-        // Leaving "All documents" starts the custom scope with the current
-        // doc pre-selected, plus the doc the user just checked.
-        const ids = [...new Set([state.activeDocId, action.docId].filter(Boolean))];
-        return { ...state, askScope: { mode: "custom", ids } };
-      }
-      const ids = state.askScope.ids.includes(action.docId)
-        ? state.askScope.ids.filter(id => id !== action.docId)
-        : [...state.askScope.ids, action.docId];
-      return ids.length
-        ? { ...state, askScope: { mode: "custom", ids } }
-        : { ...state, askScope: { mode: "all", ids: [] } };
+    case "DELEGATE_TASK_SET":
+      return { ...state, delegate: { ...state.delegate, taskText: action.value } };
+    case "DELEGATE_SCOPE_TOGGLE": {
+      const scope = state.delegate.scope.includes(action.docId)
+        ? state.delegate.scope.filter(id => id !== action.docId)
+        : [...state.delegate.scope, action.docId];
+      return { ...state, delegate: { ...state.delegate, scope } };
     }
+    case "DELEGATE_STATUS_SET":
+      return {
+        ...state,
+        delegate: { ...state.delegate, status: action.status, error: action.error ?? null },
+      };
+    case "DELEGATE_PLAN_SET": {
+      // A fresh plan (submit or regenerate) replaces the cards. Local
+      // instruction edits survive only where the new plan reused the same
+      // step id — best effort, since the planner may renumber everything.
+      const edits = {};
+      for (const step of action.plan?.steps ?? []) {
+        if (state.delegate.edits[step.id]) edits[step.id] = state.delegate.edits[step.id];
+      }
+      return {
+        ...state,
+        delegate: {
+          ...state.delegate,
+          planId: action.planId,
+          plan: action.plan,
+          edits,
+          status: "submitted",
+          error: null,
+          runNotice: null,
+          submittedAt: null,
+        },
+      };
+    }
+    case "DELEGATE_STEP_EDIT":
+      return {
+        ...state,
+        delegate: {
+          ...state.delegate,
+          edits: { ...state.delegate.edits, [action.stepId]: { instruction: action.instruction } },
+        },
+      };
+    case "DELEGATE_STEP_ADD": {
+      if (!state.delegate.plan) return state;
+      const steps = [...state.delegate.plan.steps];
+      let n = steps.length;
+      let id = `local-${n}`;
+      while (steps.some(s => s.id === id)) id = `local-${++n}`;
+      const prev = steps[steps.length - 1];
+      steps.push({
+        id,
+        agent: "retriever",
+        title: "New step",
+        instruction: "Describe what this step should do.",
+        dependsOn: prev ? [prev.id] : [],
+        inputScope: { documentIds: [...state.delegate.scope] },
+        tools: [],
+      });
+      return { ...state, delegate: { ...state.delegate, plan: { ...state.delegate.plan, steps } } };
+    }
+    case "DELEGATE_STEP_DELETE": {
+      if (!state.delegate.plan) return state;
+      const steps = state.delegate.plan.steps.filter(s => s.id !== action.stepId);
+      const edits = { ...state.delegate.edits };
+      delete edits[action.stepId];
+      return {
+        ...state,
+        delegate: { ...state.delegate, plan: { ...state.delegate.plan, steps }, edits },
+      };
+    }
+    case "DELEGATE_STEP_MOVE": {
+      if (!state.delegate.plan) return state;
+      const steps = [...state.delegate.plan.steps];
+      const i = steps.findIndex(s => s.id === action.stepId);
+      const j = i + action.dir;
+      if (i < 0 || j < 0 || j >= steps.length) return state;
+      [steps[i], steps[j]] = [steps[j], steps[i]];
+      return { ...state, delegate: { ...state.delegate, plan: { ...state.delegate.plan, steps } } };
+    }
+    case "DELEGATE_RUN_RESULT":
+      return {
+        ...state,
+        delegate: {
+          ...state.delegate,
+          submittedAt: action.submittedAt,
+          runNotice: action.runNotice ?? null,
+        },
+      };
     default:
       return state;
   }

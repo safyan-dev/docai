@@ -273,11 +273,81 @@ export function useWorkspace() {
   const setInput = useCallback(value => dispatch({ type: "INPUT_SET", value }), []);
   const closeDrawer = useCallback(() => dispatch({ type: "DRAWER_CLOSE" }), []);
 
-  function toggleScopeDoc(docId) {
-    dispatch({ type: "SCOPE_TOGGLE_DOC", docId, activeDocId: state.activeDocId });
+  // T-26 delegate handlers.
+  const setDelegateTask = useCallback(value => dispatch({ type: "DELEGATE_TASK_SET", value }), []);
+  const toggleScope = useCallback(docId => dispatch({ type: "DELEGATE_SCOPE_TOGGLE", docId }), []);
+  const editStep = useCallback((stepId, instruction) =>
+    dispatch({ type: "DELEGATE_STEP_EDIT", stepId, instruction }), []);
+  const addStep = useCallback(() => dispatch({ type: "DELEGATE_STEP_ADD" }), []);
+  const deleteStep = useCallback(stepId => dispatch({ type: "DELEGATE_STEP_DELETE", stepId }), []);
+  const moveStep = useCallback((stepId, dir) => dispatch({ type: "DELEGATE_STEP_MOVE", stepId, dir }), []);
+
+  // POST /api/tasks with the brief + scope ([] = all documents). Used by both
+  // the initial submit and Regenerate (which re-POSTs the same brief).
+  async function createPlan(text, scope) {
+    if (!text.trim()) return;
+    dispatch({ type: "DELEGATE_STATUS_SET", status: "submitting" });
+    try {
+      const res = await fetch("/api/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task: text, documentIds: scope.length ? scope : undefined }),
+      });
+      if (!res.ok) throw new Error(await readApiError(res));
+      const data = await res.json();
+      dispatch({ type: "DELEGATE_PLAN_SET", planId: data.planId, plan: data.plan });
+    } catch (err) {
+      const message = err?.message ?? String(err);
+      dispatch({ type: "DELEGATE_STATUS_SET", status: "error", error: message });
+      showToast(message);
+    }
   }
-  function setScopeAll() {
-    dispatch({ type: "SCOPE_ALL" });
+
+  function submitPlan() {
+    if (state.delegate.status === "submitting") return;
+    createPlan(state.delegate.taskText, state.delegate.scope);
+  }
+
+  function regeneratePlan() {
+    if (state.delegate.status === "submitting") return;
+    createPlan(state.delegate.taskText, state.delegate.scope);
+  }
+
+  // Approve & run: walk the plan through Draft -> awaiting_approval ->
+  // approved, then POST /api/plans/{id}/runs. A 409 at submit/approve may
+  // mean the plan is already past that stage, so it is non-fatal and the run
+  // call decides; a 409 from the run itself is surfaced as a visible
+  // approval-pending state (backend approval wiring is live since T-13).
+  async function approveAndRun() {
+    const { planId, status } = state.delegate;
+    if (!planId || status === "submitting") return;
+    dispatch({ type: "DELEGATE_STATUS_SET", status: "submitting" });
+    try {
+      const nonFatal = async path => {
+        const res = await fetch(path, { method: "POST" });
+        if (res.ok) return;
+        const message = await readApiError(res);
+        if (res.status === 409) return message;
+        throw new Error(message);
+      };
+      await nonFatal(`/api/plans/${planId}/submit`);
+      await nonFatal(`/api/plans/${planId}/approve`);
+      const runRes = await fetch(`/api/plans/${planId}/runs`, { method: "POST" });
+      const submittedAt = new Date().toISOString();
+      if (!runRes.ok) {
+        const notice = `Approval is pending — ${await readApiError(runRes)}`;
+        dispatch({ type: "DELEGATE_RUN_RESULT", submittedAt, runNotice: notice });
+        showToast(notice);
+        return;
+      }
+      const { runId } = await runRes.json();
+      dispatch({ type: "DELEGATE_RUN_RESULT", submittedAt });
+      setMode("review", runId);
+    } catch (err) {
+      const message = err?.message ?? String(err);
+      dispatch({ type: "DELEGATE_STATUS_SET", status: "error", error: message });
+      showToast(message);
+    }
   }
 
   return {
@@ -286,6 +356,7 @@ export function useWorkspace() {
     upload, selectDoc, removeDoc, inspectDoc, closeDrawer,
     send, setInput,
     setMode, selectReviewTask,
-    toggleScopeDoc, setScopeAll, openEvidence,
+    setDelegateTask, toggleScope, submitPlan, regeneratePlan, approveAndRun,
+    editStep, addStep, deleteStep, moveStep,
   };
 }
