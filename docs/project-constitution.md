@@ -1,6 +1,6 @@
 # DocAI Project Constitution
 
-**Status:** DRAFT — awaiting review and approval
+**Status:** CONFIRMED — approved for execution 2026-12-22 (user direction: "continue with plan … all agents should follow the docs")
 **Date:** 2026-12-22
 **Authority:** This document governs all BMAD agents working on DocAI. Where any agent's plan, prompt, or conversation history conflicts with an approved artifact in `docs/`, the artifact wins.
 
@@ -34,13 +34,14 @@ DocAI is being evolved from a RAG question-answering prototype into an **Agentic
 - **Write back.** Agents document outputs, decisions, and changes into the appropriate artifact (status updates into `implementation-status.md`; new decisions into `decision-log.md` as PROPOSED until approved).
 - **No silent assumptions.** An assumption must be recorded as an open question or a PROPOSED decision. Assumptions are never silently converted into approved requirements.
 - **One unit of work = one branch = one PR.** Implementation proceeds test-case by test-case (T-xx identifiers from `docs/functional-requirements.md`): failing test first (red), minimal implementation (green), full suite green, single PR titled with the exact test-case title. Fixes to merged work land as `T-xx-fix` PRs; history is never amended.
+- **Commit authorship:** commits carry the project owner's identity only — no assistant co-author trailers.
 - **Preserve working functionality.** Refactors require a green suite before and after. Broken behavior is fixed via a new PR, never bypassed.
 - **Evidence over agreement.** Agent agreement is never treated as proof of correctness. Findings must be verified against source documents; verified/unverified/conflicting labels come from deterministic checks, not consensus.
 - **Never call real LLM APIs in CI tests.** Unit and integration tests use fakes (`tests/DocAI.Contracts`). LLM-dependent evaluation is a separate nightly lane (T-30–T-33).
 
 ## 4. Current phase
 
-**PAUSED — documentation and alignment phase.** No new feature development, no architectural changes, no rewrites. Implementation resumes only after the foundational documents are reviewed and approved (see `implementation-status.md` § Resume criteria).
+**RESUMED — implementation continuing under the approved artifacts (2026-12-22).** The foundational documents were approved for execution by the user's direction to continue. Remaining work follows the test-case catalog in `docs/functional-requirements.md` and the resume criteria in `implementation-status.md`: reconcile the in-flight branches (D-15), fix the flaky completion races (KI-01, D-14), then proceed through T-18..T-33. Remediation items take precedence over new features where they gate trust (KI-02/KI-03/KI-04).
 
 ## 5. Non-negotiables for the MVP (carried from the approved plan)
 
