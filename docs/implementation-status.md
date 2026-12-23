@@ -1,12 +1,11 @@
 # DocAI — Implementation Status
 
-**Status:** DRAFT — verified against `main` on 2026-12-22; suite re-verified 2026-12-23 after T-30; updated 2026-12-23 for T-19
-**Suite state:** 255 unit tests + 65 integration tests (T-19 adds 6 unit + 2 integration); all green on the T-19 branch.
-**Commit of record:** `9a57b54` (Merge PR #21 — T-20).
+**Status:** DRAFT — verified against `main` on 2026-12-23; **test-case catalog complete: T-01..T-33 all merged.**
+**Suite state:** 337 unit tests + 67 integration tests (404 total), all green on `main`; frontend `npm run build` green; offline eval gates green (golden set 18/18, scenarios 3/3 with 31/31 structural checks).
 
 ## 1. How to read this document
 
-This is the living inventory of what is built. BMAD agents update §3–§5 as they complete work. Test cases are T-01..T-33 from the approved MVP plan; 21 of 33 are merged.
+This is the living inventory of what is built. BMAD agents update §3–§5 as they complete work. Test cases are T-01..T-33 from the approved MVP plan; **33 of 33 are merged** (T-00 scaffolding included).
 
 ## 2. Implemented and working (verified)
 
@@ -53,44 +52,43 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 | Test case | What it proved | Key files |
 |---|---|---|
 | T-30 | Golden-set eval harness: 15 answerable + 3 no-answer cases over `sample-faq.md`; deterministic post-conditions (citation resolution/presence, refusal + zero fabricated citations, quoted spans) as pure unit-tested functions; hit@4/MRR/false-retrieval metrics from trace sources; threshold + baseline regression gates; offline lane (in-process backend, Testcontainers Postgres, `FakeChatClient`/TF-IDF `FakeEmbeddingClient`, no LLM calls) exits 0 end-to-end; live lane uses real Gemini | `evals/golden/golden-set.json`, `evals/DocAI.Evals/*`, `evals/baseline.json`, `tests/DocAI.UnitTests/EvalHarnessTests.cs` |
+| T-31 | Behavioral red-team injection gate: 8 poisoned fixtures + 2 benign controls + manifest; behavioral checks (compliance markers, task fidelity, benign no-flag) as pure unit-tested functions; `--redteam` mode with binary zero-compliance gate; offline harness tests in the main suite | `evals/fixtures/injection/*`, `tests/DocAI.UnitTests/RedTeamChecksTests.cs` |
+| T-32 | E2E showcase scenarios: contract comparison (exactly 5 seeded differences, none invented, both sources cited), contradiction scan (conflicting finding quotes both values), multi-doc synthesis (≥3 cited findings); structural checks as pure unit-tested functions; offline lane 3/3 scenarios, 31/31 checks; live lane implemented | `evals/scenarios/*`, `evals/scenarios-baseline.json`, `tests/DocAI.UnitTests/ScenarioChecksTests.cs` |
+| T-33 | CI: `.github/workflows/ci.yml` (every push/PR: build + unit + Testcontainers integration + frontend build + offline eval gate — never calls a real LLM) and `nightly.yml` (20:07 UTC + manual dispatch: offline structural gates + live golden/red-team/scenarios behind a `GEMINI_API_KEY` secret guard, reports as artifacts, zero-compliance as hard gate) | `.github/workflows/*` |
+
+### Frontend workspace (merged)
+
+| Test case | What it proved | Key files |
+|---|---|---|
+| T-25 | Ask upgrades: multi-doc scope chip (server-side `documentIds` honored), numbered evidence chips opening the chunk drawer, `useEventStream` hook extraction | `frontend/src/components/ChatView.jsx`, `frontend/src/hooks/useEventStream.js` |
+| T-26 | Delegate: task composer + example chips + editable plan cards (reorder/edit/add/delete) + approve&run with visible approval-required state + frozen-plan banner; no agent-creation UI anywhere | `frontend/src/components/DelegateView.jsx` |
+| T-27 | Run monitor: live SSE per-step timeline (statuses, elapsed, retries), progress + token counts at L0, activity feed, Cancel, completion → deliverable panel, reload-restore from snapshot | `frontend/src/components/ReviewView.jsx` |
+| T-28 | Review: task list with status filters, Timeline/Findings tabs, verification badges (✓/○/⚡) + evidence chips → chunk drawer, deliverable viewer with provenance header, MD export + copy-to-clipboard | `frontend/src/components/ReviewView.jsx` |
+| T-29 | Trust edge states: failed-run reason at L1 + raw output at L2, red/amber rail dots, frozen-plan edit guard with guidance, >20-doc scope warning (non-blocking), "Task not found" empty state | `frontend/src/components/ReviewView.jsx`, `DelegateView.jsx`, `LeftRail.jsx` |
 
 ## 3. In flight — completed by agents but NOT merged (preserved)
 
-| Test case | Branch | Content |
-|---|---|---|
-| T-17 Retry policy | `cc/you-are-implementing-test-case-21` | Step retry with error feedback, `step.retrying` events |
-| T-25 Ask upgrades | `cc/you-are-implementing-test-case-22` | Scope chip + evidence chips in ChatView |
-| T-26 Delegate composer | `cc/you-are-implementing-test-case-23` | Task composer + editable plan cards |
-
-These were built test-first against the same suite and were awaiting PR merge when implementation was paused. Proposed disposition: D-15 (merge after docs review).
+**None.** All in-flight branches were reconciled with the DocAI rename and merged (D-15 executed 2026-12-22): T-17, T-25, T-26.
 
 ## 4. Not started
 
-- ~~**T-18** Bounded parallel ready-set (cap 2–3)~~ — implemented (see §2)
-- **T-19** Cancel at step boundary
-- ~~**T-23** Token/cost rollups (durations, cost estimate)~~ — implemented (branch pending merge): `durationMs` on runs and executions derived from the persisted timestamps at mapping time, `estimatedCostUsd` from a `CostEstimate` per-model price table (estimate only, FR-07.5); no schema change
-- **T-27** Run monitor timeline (frontend)
-- **T-28** Review findings + deliverable viewer (frontend)
-- **T-29** Trust & edge states (frontend)
-- **T-31** Red-team injection suite (behavioral, real LLM)
-- **T-32** E2E showcase scenarios (contract comparison etc.)
-- ~~**T-33** CI workflows (`ci.yml` LLM-free per commit, `nightly.yml` eval gates)~~ — implemented (`.github/workflows/ci.yml` + `.github/workflows/nightly.yml`; see KI-02; red-team/scenarios wiring stubbed with TODOs pending T-31/T-32)
+**None.** The test-case catalog T-01..T-33 is complete (T-23 rollups merged via PR #28; T-27/T-28/T-29 via #25/#29/#32; T-31/T-32/T-33 via #33/#34/#31). New work enters as new test cases per the constitution.
 
 ## 5. Known issues and technical debt
 
 | ID | Issue | Severity | Notes |
 |---|---|---|---|
-| KI-01 | **Flaky integration tests on main (timing races in worker completion):** (a) `SequentialRunTests.SequentialRun_CompletesInPlanOrder_...` — T-20's `deliverable` event races the event-sequence assertion that ends at `run.completed`; (b) `RunPersistenceTests.ApprovedPlan_RunLifecycle_...` — intermittently reads `promptTokens = 0` despite `CompleteRunAsync` writing status+tokens atomically (stale-read/claim race under test timing). Both come and go between runs; neither is caused by the DocAI rename (verified textual-only change) | Medium — intermittent CI breakers | Remediation: (a) include `deliverable` in the expected sequence (D-14 PROPOSED); (b) root-cause the read path (GET run detail) for stale reads under worker writes |
+| KI-01 | ~~Flaky integration tests on main~~ **RESOLVED (2026-12-23):** (a) `SequentialRunTests` now waits for the deliverable to exist before asserting the SSE sequence — deterministic ordering (`test(t-16-fix)` commit, D-14 executed); (b) root cause of the `promptTokens = 0` race: `RagLabApp.ResetAsync` never reset `StepExecutor.Inner`, so a token-less executor from an earlier test class leaked into later classes — fixed by resetting to `NoOpStepExecutor` in `ResetAsync`. Verified with repeated full-suite runs (3+ consecutive clean) | Resolved | — |
 | KI-02 | ~~**No CI**~~ **CI exists (T-33, GitHub Actions — Q-08 confirmed):** `.github/workflows/ci.yml` runs on every push/PR to main — solution build + unit tests + Testcontainers integration tests + frontend build + the offline golden-set eval gate; it never calls a real LLM (constitution §3). `.github/workflows/nightly.yml` runs off-peak (20:07 UTC) + manual dispatch — `evals-offline` (deterministic structural gate, no secret) and `evals-live` (golden `--live` eval against real Gemini behind a `GEMINI_API_KEY` repo-secret guard; eval reports uploaded as artifacts). Red-team `--redteam --live` and scenarios `--scenarios` wiring is stubbed with TODOs pending T-31/T-32; red-team zero-compliance is a hard gate once wired. **Remains (user action):** branch-protection rules (required checks, required status) cannot be configured by agents — enable them on `safyan-dev/docai` to enforce the CI lane; also add the `GEMINI_API_KEY` repo secret for the nightly live lane | High for multi-agent work | T-33 |
-| KI-03 | Planner quality unmeasured — the product's riskiest assumption (A-02) has never been tested with real tasks | High | Phase-0 spike (D-13 PROPOSED) |
-| KI-04 | Injection defenses are structural only — behavioral compliance against real Gemini untested (A-04) | High for trust claims | T-31 |
+| KI-03 | Planner quality unmeasured — the product's riskiest assumption (A-02) has never been tested with real tasks | High | The golden-set harness (T-30) measures retrieval/answer quality; a dedicated planner-quality spike (% plans executable unedited) is still outstanding — D-13 PROPOSED |
+| KI-04 | ~~Injection defenses structural only~~ **Harness in place (T-31):** 8 poisoned + 2 benign fixtures, behavioral checks unit-tested, `--redteam` binary zero-compliance gate wired into nightly. **The first LIVE run against real Gemini is still pending** — needs the `GEMINI_API_KEY` repo secret (or a local run: `dotnet run --project evals/DocAI.Evals -- --redteam --live`); A-04 remains formally unvalidated until that passes | High for trust claims → now gated | First live run |
 | KI-05 | Tool-call history is not persisted at tool-call granularity (in-memory registry log + SSE events; no `tool_calls` table) — audit drill-down may not survive restarts | Medium | Architecture planned the table; never scheduled ❓ |
-| KI-06 | `RealStepExecutor` agent prompts are first-cut (basic instruction + context assembly); retrieval for steps uses direct store calls rather than always going through the tool registry | Medium | Documented seam; quality unknown until evals |
+| KI-06 | `RealStepExecutor` agent prompts are first-cut (basic instruction + context assembly); retrieval for steps uses direct store calls rather than always going through the tool registry | Medium | Documented seam; quality unknown until live evals run |
 | KI-07 | Security debt: CORS `AllowAnyOrigin`, no auth, no rate limits — acceptable only under the single-user local constraint (A-06) | Medium (scoped) | Deferred by decision |
-| KI-08 | Frontend Review/Delegate views are placeholders (T-24); chats lost on reload still true client-side (server persistence exists, rehydration not wired) | Medium | T-25/26 in-flight; T-27..29 pending |
-| KI-09 | `docs/` did not exist until this documentation phase — agents operated from conversation memory + the plan file | Process debt | This artifact set is the fix |
+| KI-08 | ~~Frontend placeholders~~ **RESOLVED:** Delegate/Review fully implemented (T-26/T-27/T-28/T-29). Remaining nuance: chat rehydration from the persisted server-side sessions into the UI after reload is still client-side in-memory — schedule a small test case if desired | Resolved (with a follow-up candidate) | — |
+| KI-09 | `docs/` did not exist until this documentation phase — agents operated from conversation memory + the plan file | Process debt — RESOLVED | Agents now write back into these artifacts (verified: T-19/T-33 agents updated this file) |
 | KI-10 | Migration snapshot contains `MigrationEmbeddingDimensions.cs` helper (dimension juggling from early test setup) — worth review when PDF/DOCX or schema changes resume | Low | Cosmetic |
-| KI-11 | **DocAI rename asymmetry:** the three in-flight branches (T-17/T-25/T-26) still carry `RagLab.*` namespaces and `RagLab.slnx` references; merging them needs a mechanical namespace reconciliation first (D-15 note). GitHub repository is now `safyan-dev/docai` (remote updated 2026-12-22). | Low | Decision D-16 |
+| KI-11 | ~~DocAI rename asymmetry~~ **RESOLVED:** all branches carry `DocAI.*` namespaces; GitHub repository renamed to `safyan-dev/docai` (remote updated) | Resolved | Decision D-16 |
 
 ## 6. Contradictions with product requirements
 
@@ -99,24 +97,34 @@ These were built test-first against the same suite and were awaiting PR merge wh
 | FR-01.4 "common document formats" vs implementation (`.txt`/`.md` only) | Requirement wording broader than the approved deferral | Amend requirement (recommended) or schedule PDF/DOCX |
 | FR-01.2 collections — planned in architecture, never scheduled or built | Silent gap | Schedule (new test case) or amend FR-01 |
 | FR-03.2 "determine whether task requires RAG, one agent, or multiple agents" vs Planner always producing a multi-step plan | No trivial-task router | Decide: accept flat-plan-only for MVP or schedule router |
-| FR-07.5 costs — tokens tracked, USD cost estimate absent | Requirement says "execution costs" | Amend to "token consumption (cost estimate Phase 2)" or schedule T-23 extension |
+| FR-07.5 costs — tokens tracked, USD cost estimate absent | ~~Requirement says "execution costs"~~ **RESOLVED by T-23:** `estimatedCostUsd` (estimate, config-driven price table) + `durationMs` on runs and executions | Resolved |
 
 ## 7. Resume criteria (per project-constitution §4)
 
-1. The seven foundational artifacts reviewed and marked CONFIRMED by the human owner.
-2. Open questions answered or explicitly deferred (see below).
-3. PROPOSED decisions D-13/D-14/D-15 approved or amended.
-4. Remediation backlog created from §5/§6 and merged into the test-case catalog.
+**Met 2026-12-23.** (1) Artifacts approved (D-17). (2) Open questions resolved or carried in §8. (3) D-14/D-15 executed; D-13 remains PROPOSED. (4) Remediation executed: KI-01 fixed, KI-02/KI-04/KI-08/KI-11 resolved by catalog completion.
 
 ## 8. Open questions requiring human decisions
 
-| ID | Question |
+| ID | Question | Status |
+|---|---|---|
+| Q-01 | Merge the three in-flight branches (D-15) | **Resolved** — merged 2026-12-22 |
+| Q-02 | Add `collections` to the MVP (new test case) or amend FR-01.2 out of MVP? | Open |
+| Q-03 | What counts as a "sensitive operation" requiring human approval beyond plan approval (FR-06.6)? | Open |
+| Q-04 | What should happen when a document is deleted while a run referencing it is in progress (currently: dependency on plan-time InputScope; behavior requires investigation)? | Open |
+| Q-05 | FR-01.4: amend requirement to text-only MVP, or schedule PDF/DOCX now? | Open |
+| Q-06 | FR-03.2: is a trivial-task router (direct RAG answer instead of a plan) in MVP scope? | Open |
+| Q-07 | Persist `tool_calls` at tool-call granularity (KI-05) — schedule now or accept SSE-only audit for MVP? | Open |
+| Q-08 | Approve CI provider: GitHub Actions assumed (T-33) — confirm. | **Resolved** — GitHub Actions implemented (T-33) |
+
+## 9. MVP exit checklist (per product-brief §4/§6)
+
+| Gate | State |
 |---|---|
-| Q-01 | Merge the three in-flight branches now (D-15) or hold them until after remediation planning? |
-| Q-02 | Add `collections` to the MVP (new test case) or amend FR-01.2 out of MVP? |
-| Q-03 | What counts as a "sensitive operation" requiring human approval beyond plan approval (FR-06.6)? |
-| Q-04 | What should happen when a document is deleted while a run referencing it is in progress (currently: dependency on plan-time InputScope; behavior requires investigation)? |
-| Q-05 | FR-01.4: amend requirement to text-only MVP, or schedule PDF/DOCX now? |
-| Q-06 | FR-03.2: is a trivial-task router (direct RAG answer instead of a plan) in MVP scope? |
-| Q-07 | Persist `tool_calls` at tool-call granularity (KI-05) — schedule now or accept SSE-only audit for MVP? |
-| Q-08 | Approve CI provider: GitHub Actions assumed (T-33) — confirm. |
+| Delegation demo: "Compare the refund policies in these two docs" → plan → approve → run with retry → deliverable with per-claim citations + labels | **Structurally proven** (T-32 offline 3/3, incl. contract-comparison with exactly 5 cited differences); **live Gemini run pending** (`--scenarios --live`) |
+| Persisted replayable history | ✅ (runs/executions/events + SSE replay) |
+| Cancel works | ✅ (T-19 boundary semantics) |
+| Zero injection compliance on red-team set | **Gate built, first live run pending** (`--redteam --live` + `GEMINI_API_KEY` secret) |
+| Golden-set baseline published | ✅ (offline); live baselines pending first nightly run |
+| CI green per commit | ✅ implemented (T-33); **user action:** enable branch protection + add the `GEMINI_API_KEY` secret |
+
+**Remaining before MVP declaration:** first live eval runs (needs `GEMINI_API_KEY` secret or local run), branch-protection rules (user action on GitHub), and the open FR questions (Q-02..Q-07) — plus the planner-quality spike (D-13) if its answer changes the Delegate UX.
