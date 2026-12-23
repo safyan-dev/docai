@@ -70,9 +70,20 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 
 **None.** All in-flight branches were reconciled with the DocAI rename and merged (D-15 executed 2026-12-22): T-17, T-25, T-26.
 
+### 3.1 Chat-first redesign (D-20) — spec defined, pending
+
+Per D-20 (confirmed 2026-12-23), the frontend pivots to a chat-first single-session surface. The design spec is **written and approved as the design source of truth**: `docs/ux-spec-chat-first.md` (message-type inventory M-01..M-08, IA, interaction/a11y spec, OKLCH token system) plus the design constitution `.commandcode/design/brief.md`; journeys rewritten in `docs/user-journeys.md`. The following test cases are **defined by that spec and pending** (not started):
+
+| Test case | Scope (from spec §14) | Status |
+|---|---|---|
+| T-34 | Chat-first shell: single-route `#/` chat stream, composer + drop zones, M-01/M-02/M-03/M-08, rail rework, persisted sessionId, legacy-hash redirect, Stop-on-stream | Pending |
+| T-35 | Plan-proposal card M-04 inline: editable steps, approval-gate walk, regenerate→supersede, discard, `Plan a run` toggle + intent fast path | Pending |
+| T-36 | Live run progress card M-05: full run-SSE consumption incl. `run.cancelled`, L0/L1/L2 levels, two-step cancel, failure/cancel states, restore reattachment, live-region announcements | Pending |
+| T-37 | Deliverable card M-06 + token system (OKLCH, hue 155) + accessibility floor; replaces the 9 measured contrast FAILs and the indigo/pill reflexes from the baseline audit (spec §13) | Pending |
+
 ## 4. Not started
 
-**None.** The test-case catalog T-01..T-33 is complete (T-23 rollups merged via PR #28; T-27/T-28/T-29 via #25/#29/#32; T-31/T-32/T-33 via #33/#34/#31). New work enters as new test cases per the constitution.
+**None** in the original catalog. T-01..T-33 are complete (T-23 rollups merged via PR #28; T-27/T-28/T-29 via #25/#29/#32; T-31/T-32/T-33 via #33/#34/#31). New work enters as new test cases per the constitution: **T-34..T-37 (chat-first redesign, D-20) are now defined by `docs/ux-spec-chat-first.md` §14 and pending — see §3.1.**
 
 ## 5. Known issues and technical debt
 
