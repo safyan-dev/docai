@@ -171,8 +171,9 @@ public sealed class SequentialRunTests(DocAIApp app) : IAsyncLifetime
             "step.started", "step.output", "run.progress",
             "step.started", "step.output", "run.progress",
             "run.completed",
-        ], types.TakeWhile(t => t != "deliverable").ToArray());
-        Assert.InRange(types.Count(t => t == "deliverable"), 0, 1);
+            // T-20 consolidation publishes the deliverable after run.completed.
+            "deliverable",
+        ], events.Select(e => e.Type).ToArray());
         Assert.Equal([1, 2, 3], events
             .Where(e => e.Type == "run.progress")
             .Select(e => e.Payload.GetProperty("completedSteps").GetInt32()).ToArray());

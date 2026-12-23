@@ -1,8 +1,20 @@
+import { useEffect, useRef } from "react";
+
 // Universal right inspector drawer (T-24). The chunks payload rendering is
 // moved verbatim from the old App.jsx drawer.
+// T-25: a chunks payload may carry focusIndex (resolved from an evidence
+// source); the focused chunk is highlighted and scrolled into view.
 export default function ChunkDrawer({ drawer, onClose }) {
+  const bodyRef = useRef(null);
+  const inspect = drawer.type === "chunks" ? drawer.payload : null;
+
+  useEffect(() => {
+    if (!inspect || inspect.loading || inspect.focusIndex == null) return;
+    const el = bodyRef.current?.querySelector(`[data-chunk-index="${inspect.focusIndex}"]`);
+    el?.scrollIntoView({ block: "start" });
+  }, [inspect?.loading, inspect?.focusIndex]);
+
   if (drawer.type !== "chunks") return null;
-  const inspect = drawer.payload;
   return (
     <div className="drawer-backdrop" onClick={onClose}>
       <div className="drawer" role="dialog" aria-modal="true" aria-label={`Chunks for ${inspect.name}`} onClick={e => e.stopPropagation()}>
@@ -13,7 +25,7 @@ export default function ChunkDrawer({ drawer, onClose }) {
           </div>
           <button onClick={onClose} aria-label="Close chunks">✕</button>
         </div>
-        <div className="drawer-body">
+        <div className="drawer-body" ref={bodyRef}>
           {inspect.loading
             ? <p className="drawer-hint">Loading chunks…</p>
             : inspect.error
@@ -21,7 +33,7 @@ export default function ChunkDrawer({ drawer, onClose }) {
               : !inspect.chunks?.length
                 ? <p className="drawer-hint">No chunks found.</p>
                 : inspect.chunks.map(chunk => (
-                    <div className="chunk" key={chunk.index}>
+                    <div className={"chunk" + (chunk.index === inspect.focusIndex ? " focused" : "")} key={chunk.index} data-chunk-index={chunk.index}>
                       <div className="chunk-head">Chunk {chunk.index + 1}</div>
                       <pre className="chunk-text">{chunk.text}</pre>
                     </div>

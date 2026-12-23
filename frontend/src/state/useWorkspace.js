@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import { initWorkspaceState, parseHash, reducer } from "./workspaceReducer.js";
+import { readSse } from "../hooks/useEventStream.js";
 
 async function readApiError(res) {
   const text = await res.text().catch(() => "");
@@ -114,18 +115,37 @@ export function useWorkspace() {
     }
   }
 
-  async function inspectDoc(doc) {
-    dispatch({ type: "DRAWER_OPEN", type: "chunks", payload: { id: doc.id, name: doc.name, loading: true, chunks: [], totalChunks: doc.chunks ?? 0, error: null } });
+  async function openChunks(doc, focusText = null) {
+    dispatch({ type: "DRAWER_OPEN", type: "chunks", payload: { id: doc.id, name: doc.name, loading: true, chunks: [], totalChunks: doc.chunks ?? 0, error: null, focusIndex: null } });
     try {
       const res = await fetch(`/api/docs/${doc.id}/chunks`);
       if (!res.ok) throw new Error(await readApiError(res));
       const data = await res.json();
-      dispatch({ type: "DRAWER_PATCH", payload: { id: doc.id, name: doc.name, ...data, loading: false, error: null } });
+      // T-25: an evidence source's text IS the chunk text verbatim, so an
+      // exact match resolves which chunk to focus (null when not found).
+      const found = focusText ? (data.chunks ?? []).findIndex(c => c.text === focusText) : -1;
+      dispatch({ type: "DRAWER_PATCH", payload: { id: doc.id, name: doc.name, ...data, loading: false, error: null, focusIndex: found >= 0 ? found : null } });
     } catch (err) {
       const message = err?.message ?? String(err);
-      dispatch({ type: "DRAWER_PATCH", payload: { id: doc.id, name: doc.name, loading: false, chunks: [], totalChunks: doc.chunks ?? 0, error: message } });
+      dispatch({ type: "DRAWER_PATCH", payload: { id: doc.id, name: doc.name, loading: false, chunks: [], totalChunks: doc.chunks ?? 0, error: message, focusIndex: null } });
       showToast(message);
     }
+  }
+
+  function inspectDoc(doc) {
+    openChunks(doc);
+  }
+
+  // T-25: open the chunk drawer focused on a trace source. The trace's
+  // SourceReference carries only { doc, score, text }, so the doc is resolved
+  // by name against the loaded docs list.
+  function openEvidence(source) {
+    const doc = state.docs.find(d => d.name === source.doc);
+    if (!doc) {
+      showToast(`Source document "${source.doc}" is no longer available.`);
+      return;
+    }
+    openChunks(doc, source.text);
   }
 
   function selectDoc(doc) {
@@ -213,29 +233,27 @@ export function useWorkspace() {
       msgs: [{ role: "user", content: message }, { role: "assistant", content: "" }],
     });
     try {
+      // T-25: a custom scope filters retrieval server-side. "All documents"
+      // (or an empty custom scope) omits documentIds entirely — the exact
+      // request body the server received before scopes existed.
+      const scope = state.askScope;
+      const body = { sessionId: chatSessionId, message };
+      if (scope.mode === "custom" && scope.ids.length > 0) body.documentIds = scope.ids;
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId: chatSessionId, message }) });
+        body: JSON.stringify(body) });
       if (!res.ok) throw new Error(await readApiError(res));
       if (!res.body) throw new Error("Chat response has no body");
-      const reader = res.body.getReader(), dec = new TextDecoder(); let buf = "";
-      while (true) {
-        const { done, value } = await reader.read(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const parts = buf.split("\n\n"); buf = parts.pop();
-        for (const p of parts) {
-          if (!p.startsWith("data: ")) continue;
-          const ev = JSON.parse(p.slice(6));
-          if (ev.type === "token") enqueueToken(docId, ev.text);
-          if (ev.type === "trace") patchLast(docId, m => ({ ...m, trace: ev }));
-          if (ev.type === "done") patchLast(docId, m => ({ ...m, stats: ev }));
-          if (ev.type === "error") {
-            stopReveal();
-            revealQueue.current = [];
-            patchLast(docId, m => ({ ...m, content: "⚠️ " + ev.message }));
-            showToast(ev.message);
-          }
+      await readSse(res, ev => {
+        if (ev.type === "token") enqueueToken(docId, ev.text);
+        if (ev.type === "trace") patchLast(docId, m => ({ ...m, trace: ev }));
+        if (ev.type === "done") patchLast(docId, m => ({ ...m, stats: ev }));
+        if (ev.type === "error") {
+          stopReveal();
+          revealQueue.current = [];
+          patchLast(docId, m => ({ ...m, content: "⚠️ " + ev.message }));
+          showToast(ev.message);
         }
-      }
+      });
     } catch (err) {
       const message = err?.message ?? String(err);
       stopReveal();
@@ -255,11 +273,19 @@ export function useWorkspace() {
   const setInput = useCallback(value => dispatch({ type: "INPUT_SET", value }), []);
   const closeDrawer = useCallback(() => dispatch({ type: "DRAWER_CLOSE" }), []);
 
+  function toggleScopeDoc(docId) {
+    dispatch({ type: "SCOPE_TOGGLE_DOC", docId, activeDocId: state.activeDocId });
+  }
+  function setScopeAll() {
+    dispatch({ type: "SCOPE_ALL" });
+  }
+
   return {
     state, activeChat, activeDoc, msgs, bottom,
     showToast, dismissToast, loadDocs,
     upload, selectDoc, removeDoc, inspectDoc, closeDrawer,
     send, setInput,
     setMode, selectReviewTask,
+    toggleScopeDoc, setScopeAll, openEvidence,
   };
 }
