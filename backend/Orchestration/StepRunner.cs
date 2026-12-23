@@ -3,19 +3,28 @@ using RagLab.Monitoring;
 namespace RagLab.Orchestration;
 
 /// <summary>
-/// T-16: the sequential step loop, extracted from <see cref="RunWorker"/> so later cases
-/// (T-17 retries, T-18 parallelism, T-19 cancel boundaries) can extend it. Executes the
-/// run's queued executions strictly one at a time in plan step order: starts each
-/// execution, publishes step.started, runs <see cref="IStepExecutor"/>, persists the
-/// outcome, then publishes step.output and run.progress(n/total). Fail-fast semantics:
-/// the first failing step fails the run and every still-queued execution is skipped
-/// without being executed — no retries, no parallel steps. When every step has
-/// succeeded, the run is completed and run.completed is published last.
+/// T-16 (sequential loop) extended by T-17 (retry policy). Executes the run's queued
+/// executions strictly one at a time in plan step order: starts each execution, publishes
+/// step.started, then runs <see cref="IStepExecutor"/> attempts. A failed attempt is
+/// persisted on the execution row; while the step's <see cref="RetryPolicy"/> allows more
+/// attempts, step.retrying is published ({stepId, attempt, error}), the configured
+/// BackoffSeconds elapse (via the injectable <c>backoffDelay</c>, real
+/// <see cref="Task.Delay"/> by default), the next attempt begins — incrementing the
+/// persisted Attempt — and the executor receives the prior failure through
+/// <see cref="StepFailureContext"/> so the agent can correct course.
+/// Row shape: ONE execution row per step whose Attempt column holds the FINAL attempt
+/// count; intermediate failed attempts are overwritten by the final outcome. step.output
+/// is published only for the final attempt; run.progress counts steps, not attempts.
+/// Fail-fast semantics: when attempts are exhausted the run fails with the LAST error,
+/// run.failed is published once (not per attempt), the T-20 consolidation hook is not
+/// invoked, and every still-queued execution is skipped without being executed. When
+/// every step has succeeded, the run is completed and run.completed is published last.
 /// </summary>
 public sealed class StepRunner(
     IRunStore runStore,
     IStepExecutor stepExecutor,
-    EventHub eventHub)
+    EventHub eventHub,
+    Func<double, CancellationToken, Task>? backoffDelay = null)
 {
     /// <summary>Runs the plan's steps to completion. Returns true when the run completed; false when it failed or was cancelled mid-way.</summary>
     public async Task<bool> ExecuteStepsAsync(
@@ -37,23 +46,55 @@ public sealed class StepRunner(
                 return false;
             }
 
+            var step = steps.Single(s => s.Id == execution.StepId);
+            var retryPolicy = step.RetryPolicy ?? new RetryPolicy();
+            var maxAttempts = Math.Max(1, retryPolicy.MaxAttempts);
+
             await runStore.StartExecutionAsync(execution.Id, cancellationToken);
             await eventHub.PublishAsync(runId, "step.started",
                 new { stepId = execution.StepId, agent = execution.Agent.ToString() }, cancellationToken);
 
-            var step = steps.Single(s => s.Id == execution.StepId);
+            StepFailureContext? priorFailure = null;
             StepExecutionResult result;
-            try
+            for (var attempt = 1; ; attempt++)
             {
-                result = await stepExecutor.ExecuteAsync(step, execution, cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                result = new StepExecutionResult(false, null, ex.Message);
+                if (attempt > 1)
+                {
+                    // Cancel mid-retry: stop without failing the (already terminal) run.
+                    current = await runStore.GetRunAsync(runId, cancellationToken);
+                    if (current is null || current.Status is not RunStatus.Running)
+                    {
+                        await runStore.SkipQueuedExecutionsAsync(runId, cancellationToken);
+                        return false;
+                    }
+
+                    // Re-open the failed execution for the next attempt (Attempt += 1).
+                    await runStore.BeginExecutionAttemptAsync(execution.Id, attempt, cancellationToken);
+                }
+
+                try
+                {
+                    result = await stepExecutor.ExecuteAsync(step, execution, priorFailure, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    result = new StepExecutionResult(false, null, ex.Message);
+                }
+
+                if (result.Succeeded || attempt >= maxAttempts) break;
+
+                // Persist the failed attempt, announce the retry, honor the backoff.
+                await runStore.CompleteExecutionAsync(
+                    execution.Id, ExecutionStatus.Failed, result.Error, 0, 0, cancellationToken);
+                var error = result.Error ?? $"step {execution.StepId} failed";
+                await eventHub.PublishAsync(runId, "step.retrying",
+                    new { stepId = execution.StepId, attempt = attempt + 1, error }, cancellationToken);
+                await DelayAsync(retryPolicy.BackoffSeconds, cancellationToken);
+                priorFailure = new StepFailureContext(attempt, error, result.Output);
             }
 
             if (result.Succeeded)
@@ -93,4 +134,9 @@ public sealed class StepRunner(
 
         return false;
     }
+
+    Task DelayAsync(double seconds, CancellationToken cancellationToken) =>
+        backoffDelay is null
+            ? Task.Delay(TimeSpan.FromSeconds(Math.Max(0, seconds)), cancellationToken)
+            : backoffDelay(seconds, cancellationToken);
 }

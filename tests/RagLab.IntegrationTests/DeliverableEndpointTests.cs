@@ -287,6 +287,7 @@ public sealed class DeliverableEndpointTests(RagLabApp app) : IAsyncLifetime
 
 sealed class FailingStepExecutor : IStepExecutor
 {
-    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default) =>
+    public Task<StepExecutionResult> ExecuteAsync(
+        PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(new StepExecutionResult(false, null, "scripted failure"));
 }

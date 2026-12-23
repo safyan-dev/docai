@@ -77,6 +77,12 @@ public interface IRunStore
     /// <summary>CAS queued -> running (sets started_at).</summary>
     Task<bool> StartExecutionAsync(long id, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// T-17: re-opens a failed execution for a retry attempt — CAS queued|failed -> running,
+    /// sets the Attempt counter and resets started_at. False when the execution is not re-openable.
+    /// </summary>
+    Task<bool> BeginExecutionAttemptAsync(long id, int attempt, CancellationToken cancellationToken = default);
+
     Task<bool> CompleteExecutionAsync(
         long id,
         ExecutionStatus status,

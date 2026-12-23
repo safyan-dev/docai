@@ -116,6 +116,6 @@ public sealed class MutableStepExecutor : IStepExecutor
 {
     public IStepExecutor Inner { get; set; } = new NoOpStepExecutor();
 
-    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default)
-        => Inner.ExecuteAsync(step, execution, cancellationToken);
+    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default)
+        => Inner.ExecuteAsync(step, execution, priorFailure, cancellationToken);
 }
