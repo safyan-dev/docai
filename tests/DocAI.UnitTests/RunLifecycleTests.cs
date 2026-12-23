@@ -443,6 +443,24 @@ sealed class FakeRunStore : IRunStore
         }
     }
 
+    public Task<bool> BeginExecutionAttemptAsync(long id, int attempt, CancellationToken cancellationToken = default)
+    {
+        lock (gate)
+        {
+            if (!executions.TryGetValue(id, out var execution) ||
+                execution.Status is not (ExecutionStatus.Queued or ExecutionStatus.Failed))
+                return Task.FromResult(false);
+
+            executions[id] = execution with
+            {
+                Status = ExecutionStatus.Running,
+                Attempt = attempt,
+                StartedAtUtc = DateTimeOffset.UtcNow,
+            };
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<bool> CompleteExecutionAsync(
         long id, ExecutionStatus status, string? output, int promptTokens, int completionTokens,
         CancellationToken cancellationToken = default)
@@ -517,7 +535,7 @@ sealed class ScriptedStepExecutor(Func<PlanStep, AgentExecutionRecord, Task<Step
     public List<string> ExecutedSteps { get; } = [];
 
     public async Task<StepExecutionResult> ExecuteAsync(
-        PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default)
+        PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default)
     {
         ExecutedSteps.Add(execution.StepId);
         return await script(step, execution);

@@ -390,7 +390,8 @@ public sealed class RunPersistenceTests(DocAIApp app) : IAsyncLifetime
 /// <summary>Blocks inside ExecuteAsync until released — lets tests cancel a run mid-step deterministically.</summary>
 sealed class BlockingStepExecutor(Task release) : IStepExecutor
 {
-    public async Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default)
+    public async Task<StepExecutionResult> ExecuteAsync(
+        PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default)
     {
         await release.WaitAsync(cancellationToken);
         return new StepExecutionResult(

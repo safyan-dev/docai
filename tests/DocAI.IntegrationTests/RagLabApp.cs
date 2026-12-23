@@ -102,6 +102,9 @@ public sealed class DocAIApp : IAsyncLifetime
         FakeEmbeddings.Vectors.Clear();
         Embeddings.BatchSizes.Clear();
         Chat.Inner = new FakeChatClient();
+        // KI-01b: without this, a token-less executor swapped in by an earlier test
+        // class leaks into later classes (intermittent promptTokens = 0 failures).
+        StepExecutor.Inner = new NoOpStepExecutor();
     }
 
     public async Task DisposeAsync()
@@ -116,6 +119,6 @@ public sealed class MutableStepExecutor : IStepExecutor
 {
     public IStepExecutor Inner { get; set; } = new NoOpStepExecutor();
 
-    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default)
-        => Inner.ExecuteAsync(step, execution, cancellationToken);
+    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default)
+        => Inner.ExecuteAsync(step, execution, priorFailure, cancellationToken);
 }

@@ -25,7 +25,7 @@ public sealed class RealStepExecutor(
     IVectorSearch search) : IStepExecutor
 {
     public async Task<StepExecutionResult> ExecuteAsync(
-        PlanStep step, AgentExecutionRecord execution, CancellationToken cancellationToken = default)
+        PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default)
     {
         var priorOutputs = (await runStore.GetExecutionsAsync(execution.RunId, cancellationToken))
             .Where(e => e.StepId != execution.StepId &&
@@ -39,7 +39,7 @@ public sealed class RealStepExecutor(
             new("system",
                 $"You are the {step.Agent} agent executing step '{step.Id}' ({step.Title}). " +
                 "Follow the step instruction exactly and produce the step output."),
-            new("user", await BuildUserPromptAsync(step, priorOutputs, cancellationToken)),
+            new("user", await BuildUserPromptAsync(step, priorOutputs, priorFailure, cancellationToken)),
         };
 
         var tools = DeclareTools(step);
@@ -74,11 +74,21 @@ public sealed class RealStepExecutor(
     async Task<string> BuildUserPromptAsync(
         PlanStep step,
         IReadOnlyList<(string StepId, string Output)> priorOutputs,
+        StepFailureContext? priorFailure,
         CancellationToken cancellationToken)
     {
         var prompt = new StringBuilder()
             .AppendLine($"Step instruction: {step.Instruction}")
             .AppendLine();
+
+        if (priorFailure is not null)
+        {
+            // T-17: feed the failed attempt back so the agent can correct course.
+            prompt.AppendLine($"Previous attempt {priorFailure.Attempt} failed with error: {priorFailure.Error}");
+            if (priorFailure.Output is not null)
+                prompt.AppendLine($"Previous attempt output (correct it rather than repeat it): {priorFailure.Output}");
+            prompt.AppendLine();
+        }
 
         var documentIds = step.InputScope?.DocumentIds;
         if (documentIds is { Count: > 0 })

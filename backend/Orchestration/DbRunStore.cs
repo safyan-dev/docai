@@ -123,6 +123,20 @@ public sealed class DbRunStore(IDbContextFactory<RagDbContext> dbFactory) : IRun
         return started == 1;
     }
 
+    public async Task<bool> BeginExecutionAttemptAsync(long id, int attempt, CancellationToken cancellationToken = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var now = DateTimeOffset.UtcNow;
+        var reOpened = await db.AgentExecutions
+            .Where(e => e.Id == id &&
+                        (e.Status == ExecutionStatus.Queued || e.Status == ExecutionStatus.Failed))
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(e => e.Status, ExecutionStatus.Running)
+                .SetProperty(e => e.Attempt, attempt)
+                .SetProperty(e => e.StartedAt, now), cancellationToken);
+        return reOpened == 1;
+    }
+
     public async Task<bool> CompleteExecutionAsync(
         long id,
         ExecutionStatus status,

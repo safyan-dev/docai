@@ -161,6 +161,9 @@ public sealed class SequentialRunTests(DocAIApp app) : IAsyncLifetime
         Assert.Contains("done-s2", StepPrompt(chat.Requests[2]));
 
         var events = await ReadEventsAsync(runId);
+        // The T-20 deliverable event is published asynchronously after run.completed and
+        // may land inside this read window; assert the run's own event sequence.
+        var types = events.Select(e => e.Type).ToArray();
         Assert.Equal(
         [
             "run.started",
@@ -168,7 +171,8 @@ public sealed class SequentialRunTests(DocAIApp app) : IAsyncLifetime
             "step.started", "step.output", "run.progress",
             "step.started", "step.output", "run.progress",
             "run.completed",
-        ], events.Select(e => e.Type).ToArray());
+        ], types.TakeWhile(t => t != "deliverable").ToArray());
+        Assert.InRange(types.Count(t => t == "deliverable"), 0, 1);
         Assert.Equal([1, 2, 3], events
             .Where(e => e.Type == "run.progress")
             .Select(e => e.Payload.GetProperty("completedSteps").GetInt32()).ToArray());
