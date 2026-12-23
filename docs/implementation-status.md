@@ -1,7 +1,7 @@
 # DocAI — Implementation Status
 
-**Status:** DRAFT — verified against `main` on 2026-12-22; suite re-verified 2026-12-23 after T-30
-**Suite state:** 243 unit tests + 61 integration tests (T-30 adds the 52 harness unit tests); **1 intermittent failure** (see §Known issues).
+**Status:** DRAFT — verified against `main` on 2026-12-22; suite re-verified 2026-12-23 after T-30; updated 2026-12-23 for T-19
+**Suite state:** 255 unit tests + 65 integration tests (T-19 adds 6 unit + 2 integration); all green on the T-19 branch.
 **Commit of record:** `9a57b54` (Merge PR #21 — T-20).
 
 ## 1. How to read this document
@@ -38,6 +38,7 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 | T-16 | Sequential step runner: strict order, context chaining (step N output in step N+1's prompt), fail-fast, `RealStepExecutor` | `backend/Orchestration/StepRunner.cs`, `RealStepExecutor.cs` |
 | T-17 | Retry policy: per-step MaxAttempts/BackoffSeconds, `step.retrying` events, prior-failure feedback into the retry prompt, fail-fast with the LAST error | `backend/Orchestration/StepRunner.cs`, `RetryPolicy` in `PlanSchema.cs` |
 | T-18 | Bounded parallel ready-set: steps whose dependencies all succeeded run concurrently (cap injectable, default 3 per D-03), dependents wait for the next wave, retry semantics preserved per step, fail-fast skips remaining, monotonic `run.progress` | `backend/Orchestration/StepRunner.cs` |
+| T-19 | Cancel at the step boundary: `POST /api/runs/{id}/cancel` CAS-transitioned the run and fires a per-run abort signal (`RunCancellationRegistry`) that cancels the in-flight attempt's token — partial result discarded, row settles `skipped`, no new step/wave/retry starts, no deliverable, no completed-run token write, `run.cancelled` event published exactly once; second cancel keeps the 409 (idempotent store no-op); cancel during a parallel wave aborts every in-wave attempt; cancel during backoff starts no retry. Semantics recorded as D-19 (PROPOSED). One T-13 assertion was refined (`Cancel_RunningRun_...`: in-flight row now `skipped`, not committed-`succeeded`) | `backend/Orchestration/StepRunner.cs`, `RunCancellationRegistry.cs`, `RunWorker.cs`, `backend/Program.cs` |
 | T-20 | Consolidation → deliverable: report with per-claim citations, verification legend, `deliverables` table + migration, download endpoint | `backend/Orchestration/DeliverableBuilder.cs`, `DbDeliverableStore`, `Migrations/...AddDeliverables` |
 | T-21 | Citation verifier: resolvable citations, conservative Verified, Unverified reasons, Conflicting quotes — deterministic, no LLM | `backend/Guardrails/CitationParser.cs`, `CitationVerifier.cs`, `Claim.cs` |
 | T-22 | Injection defenses: heuristic scanner at ingest + data-fenced prompt builder | `backend/Guardrails/InjectionScanner.cs`, `GuardedPromptBuilder.cs` |

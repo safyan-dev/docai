@@ -148,6 +148,22 @@ export function useWorkspace() {
     openChunks(doc, source.text);
   }
 
+  // T-28: deliverable references carry the chunk index directly (unlike the
+  // Ask trace's text match), so the drawer can focus by index.
+  async function openChunkByIndex(docId, docName, chunkIndex) {
+    dispatch({ type: "DRAWER_OPEN", type: "chunks", payload: { id: docId, name: docName, loading: true, chunks: [], totalChunks: 0, error: null, focusIndex: chunkIndex } });
+    try {
+      const res = await fetch(`/api/docs/${docId}/chunks`);
+      if (!res.ok) throw new Error(await readApiError(res));
+      const data = await res.json();
+      dispatch({ type: "DRAWER_PATCH", payload: { id: docId, name: docName, ...data, loading: false, error: null, focusIndex: chunkIndex } });
+    } catch (err) {
+      const message = err?.message ?? String(err);
+      dispatch({ type: "DRAWER_PATCH", payload: { id: docId, name: docName, loading: false, chunks: [], totalChunks: 0, error: message, focusIndex: null } });
+      showToast(message);
+    }
+  }
+
   function selectDoc(doc) {
     if (sending.current) {
       showToast("Wait for the current response to finish.");
@@ -272,6 +288,7 @@ export function useWorkspace() {
 
   const setInput = useCallback(value => dispatch({ type: "INPUT_SET", value }), []);
   const closeDrawer = useCallback(() => dispatch({ type: "DRAWER_CLOSE" }), []);
+  const setReviewTab = useCallback(tab => dispatch({ type: "REVIEW_TAB_SET", tab }), []);
 
   // T-26 delegate handlers.
   const setDelegateTask = useCallback(value => dispatch({ type: "DELEGATE_TASK_SET", value }), []);
@@ -372,7 +389,18 @@ export function useWorkspace() {
         const res = await fetch(`/api/runs/${runId}/deliverable`, { signal: ctrl.signal });
         if (!res.ok) return; // 404: consolidation has not produced one yet
         const data = await res.json();
-        if (!ctrl.signal.aborted) dispatch({ type: "REVIEW_DELIVERABLE_SET", runId, deliverable: { title: data.title, content: data.content } });
+        // T-28: keep the structured parts too — references drive the evidence
+        // chips (docId + chunkIndex), verification drives the summary chips.
+        if (!ctrl.signal.aborted) dispatch({
+          type: "REVIEW_DELIVERABLE_SET",
+          runId,
+          deliverable: {
+            title: data.title,
+            content: data.content,
+            references: data.references ?? [],
+            verification: data.verification ?? null,
+          },
+        });
       } catch {
         // deliverable stays hidden; the run itself stays auditable
       }
@@ -382,7 +410,18 @@ export function useWorkspace() {
     if (!ctrl.signal.aborted) {
       fetch(`/api/runs/${runId}/deliverable`, { signal: ctrl.signal })
         .then(res => (res.ok ? res.json() : null))
-        .then(data => { if (data && !ctrl.signal.aborted) dispatch({ type: "REVIEW_DELIVERABLE_SET", runId, deliverable: { title: data.title, content: data.content } }); })
+        .then(data => {
+          if (data && !ctrl.signal.aborted) dispatch({
+            type: "REVIEW_DELIVERABLE_SET",
+            runId,
+            deliverable: {
+              title: data.title,
+              content: data.content,
+              references: data.references ?? [],
+              verification: data.verification ?? null,
+            },
+          });
+        })
         .catch(() => {});
     }
 
@@ -414,6 +453,37 @@ export function useWorkspace() {
     return () => ctrl.abort();
   }
 
+  // T-28 Review task list: GET /api/runs[?status=]. An unknown filter falls
+  // back to the unfiltered list; failures surface as a toast so the landing
+  // never silently hides runs.
+  const loadReviewTasks = useCallback(async filter => {
+    const query = filter && filter !== "all" ? `?status=${encodeURIComponent(filter)}` : "";
+    try {
+      const res = await fetch(`/api/runs${query}`);
+      if (!res.ok) throw new Error(await readApiError(res));
+      const tasks = await res.json();
+      dispatch({ type: "REVIEW_TASKS_SET", tasks });
+    } catch (err) {
+      showToast(err?.message ?? String(err));
+    }
+  }, []);
+
+  function setTaskFilter(filter) {
+    dispatch({ type: "REVIEW_TASK_FILTER_SET", filter });
+    loadReviewTasks(filter);
+  }
+
+  // T-28: copy the deliverable markdown; clipboard permission failures get a
+  // visible toast instead of a silent no-op.
+  async function copyDeliverable(content) {
+    try {
+      await navigator.clipboard.writeText(content);
+      showToast("Report markdown copied to clipboard.");
+    } catch {
+      showToast("Clipboard copy was blocked by the browser — use Export instead.");
+    }
+  }
+
   // Cancel with the confirm gate handled by the caller (ReviewView). Only
   // pending/running runs are cancellable; a 409 means the run already ended.
   async function cancelRun(runId) {
@@ -435,11 +505,12 @@ export function useWorkspace() {
   return {
     state, activeChat, activeDoc, msgs, bottom,
     showToast, dismissToast, loadDocs,
-    upload, selectDoc, removeDoc, inspectDoc, closeDrawer,
+    upload, selectDoc, removeDoc, inspectDoc, closeDrawer, openChunkByIndex,
     send, setInput,
     setMode, selectReviewTask,
     setDelegateTask, toggleScope, submitPlan, regeneratePlan, approveAndRun,
     editStep, addStep, deleteStep, moveStep,
+    loadReviewTasks, setTaskFilter, copyDeliverable, setReviewTab,
     monitorRun, cancelRun,
   };
 }

@@ -48,13 +48,20 @@ export const initialWorkspaceState = {
 // timeline and activity feed are PURE derivations (deriveTimeline /
 // deriveFeed below) so a reload mid-run converges no matter whether the
 // detail fetch or the snapshot replay lands first.
+// T-28 extends the slice with the Review task list (`tasks` from
+// GET /api/runs, `taskFilter` drives the ?status= refetch), the detail's
+// `activeTab` (Timeline | Findings), and the structured deliverable payload
+// { title, content, references, verification }.
 export function initReviewState() {
   return {
     runId: null,
     run: null,          // { id, planId, status, error, startedAt, finishedAt, promptTokens, completionTokens, executions[] }
     events: [],         // [{ runId, sequence, type, payload, timestampUtc }]
-    deliverable: null,  // { title, content } fetched from GET /api/runs/{id}/deliverable
+    deliverable: null,  // { title, content, references, verification } from GET /api/runs/{id}/deliverable
     error: null,        // monitor-level failure (run not found, SSE dropped)
+    tasks: [],          // T-28 task list: [{ id, planId, status, error, startedAt, finishedAt, promptTokens, completionTokens, createdAt }]
+    taskFilter: "all",  // 'all' | 'running' | 'completed' | 'failed' | 'cancelled'
+    activeTab: "timeline", // 'timeline' | 'findings'
   };
 }
 
@@ -96,8 +103,12 @@ Action shapes (type -> payload):
   REVIEW_OPEN          { runId }                    switch the monitor to a run (fresh slice)
   REVIEW_RUN_SET       { runId, run }               install GET /api/runs/{id} detail; ignored for a stale run
   REVIEW_EVENT         { envelope }                 one SSE envelope; appends + seeds/patches run status
-  REVIEW_DELIVERABLE_SET { runId, deliverable }     { title, content }; ignored for a stale run
+  REVIEW_DELIVERABLE_SET { runId, deliverable }     { title, content, references, verification }; ignored for a stale run
   REVIEW_ERROR         { runId, error }             monitor-level failure; ignored for a stale run
+  -- review task list + findings (T-28) --
+  REVIEW_TASKS_SET     { tasks }                    install GET /api/runs[?status=] list
+  REVIEW_TASK_FILTER_SET { filter }                 task-list filter chip ('all' = no ?status param)
+  REVIEW_TAB_SET       { tab }                      detail tabs: 'timeline' | 'findings'
 */
 export function reducer(state, action) {
   switch (action.type) {
@@ -264,7 +275,17 @@ export function reducer(state, action) {
       };
     case "REVIEW_OPEN":
       if (state.review.runId === action.runId) return state;
-      return { ...state, review: { ...initReviewState(), runId: action.runId } };
+      // The task list and its filter survive opening a run; the tab resets
+      // to Timeline so a fresh monitor always lands on the audit view.
+      return {
+        ...state,
+        review: {
+          ...initReviewState(),
+          runId: action.runId,
+          tasks: state.review.tasks,
+          taskFilter: state.review.taskFilter,
+        },
+      };
     case "REVIEW_RUN_SET": {
       if (state.review.runId !== action.runId) return state;
       return { ...state, review: { ...state.review, run: action.run, error: null } };
@@ -288,6 +309,12 @@ export function reducer(state, action) {
       if (state.review.runId !== action.runId) return state;
       return { ...state, review: { ...state.review, error: action.error } };
     }
+    case "REVIEW_TASKS_SET":
+      return { ...state, review: { ...state.review, tasks: action.tasks } };
+    case "REVIEW_TASK_FILTER_SET":
+      return { ...state, review: { ...state.review, taskFilter: action.filter } };
+    case "REVIEW_TAB_SET":
+      return { ...state, review: { ...state.review, activeTab: action.tab } };
     default:
       return state;
   }
