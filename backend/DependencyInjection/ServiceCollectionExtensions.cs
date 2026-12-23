@@ -70,6 +70,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IRunStore, DbRunStore>();
         services.AddSingleton<IStepExecutor, RealStepExecutor>();
         services.AddSingleton<RunQueue>();
+        // T-19: per-run abort signal wired from POST /api/runs/{id}/cancel to the worker.
+        services.AddSingleton<RunCancellationRegistry>();
         services.AddHostedService<RunWorker>();
 
         // T-20: deliverable consolidation of completed runs.

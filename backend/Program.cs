@@ -257,7 +257,12 @@ app.MapGet("/api/runs/{id}", async (string id, IRunStore runs, CancellationToken
     });
 });
 
-app.MapPost("/api/runs/{id}/cancel", async (string id, IRunStore runs, CancellationToken ct) =>
+// T-13: cancel (CAS pending|running -> cancelled). T-19: after the transition wins,
+// fire the run's abort signal so the worker's in-flight attempt stops at the step
+// boundary, then publish run.cancelled exactly once (the CAS guarantees uniqueness).
+// Idempotency: a second cancel — or a cancel of any terminal run — keeps T-13's 409.
+app.MapPost("/api/runs/{id}/cancel", async (
+    string id, IRunStore runs, EventHub hub, RunCancellationRegistry cancellations, CancellationToken ct) =>
 {
     var run = await runs.GetRunAsync(id, ct);
     if (run is null) return Results.NotFound(new { error = "Run not found" });
@@ -266,6 +271,9 @@ app.MapPost("/api/runs/{id}/cancel", async (string id, IRunStore runs, Cancellat
         return Results.Json(
             new { error = $"run {id} is {PlanApi.Camel(run.Status)}; only a pending or running run can be cancelled" },
             statusCode: StatusCodes.Status409Conflict);
+
+    cancellations.Cancel(id);
+    await hub.PublishAsync(id, "run.cancelled", cancellationToken: ct);
 
     return Results.Ok(new { id, status = "cancelled" });
 });

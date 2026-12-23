@@ -11,6 +11,10 @@ namespace DocAI.Orchestration;
 /// startup the worker fails orphaned 'running' rows (restart recovery) and enqueues any
 /// pending rows left behind, so nothing is stranded by a process restart. A cancelled or
 /// failed run stops claiming further steps: remaining queued executions are skipped.
+/// T-19: while the worker holds a run it registers the run in the
+/// <see cref="RunCancellationRegistry"/> and hands the registry's token to the
+/// <see cref="StepRunner"/>, so POST /api/runs/{id}/cancel can abort the in-flight
+/// attempt at the step boundary.
 /// </summary>
 public sealed class RunWorker(
     IRunStore runStore,
@@ -19,7 +23,8 @@ public sealed class RunWorker(
     EventHub eventHub,
     RunQueue runQueue,
     ILogger<RunWorker> logger,
-    IConsolidator? consolidator = null) : BackgroundService
+    IConsolidator? consolidator = null,
+    RunCancellationRegistry? cancellations = null) : BackgroundService
 {
     public const string RecoveryError = "recovered after restart";
 
@@ -104,8 +109,21 @@ public sealed class RunWorker(
 
         // T-16: the sequential step loop lives in StepRunner so later cases
         // (T-17 retries, T-18 parallelism, T-19 cancel boundaries) extend it.
-        var runner = new StepRunner(runStore, stepExecutor, eventHub);
-        if (await runner.ExecuteStepsAsync(runId, steps, executions, cancellationToken))
+        // T-19: register the run's cancellation signal and hand it to the runner, so
+        // POST /api/runs/{id}/cancel aborts the in-flight attempt at the boundary.
+        var runCancelled = cancellations?.Register(runId) ?? default;
+        bool completed;
+        try
+        {
+            var runner = new StepRunner(runStore, stepExecutor, eventHub);
+            completed = await runner.ExecuteStepsAsync(runId, steps, executions, cancellationToken, runCancelled);
+        }
+        finally
+        {
+            cancellations?.Complete(runId);
+        }
+
+        if (completed)
         {
             // T-20: consolidate the completed run's step outputs into its verified deliverable.
             await ConsolidateAsync(runId, cancellationToken);
