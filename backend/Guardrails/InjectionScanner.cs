@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace RagLab.Guardrails;
+namespace DocAI.Guardrails;
 
 public enum InjectionSeverity
 {

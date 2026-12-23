@@ -1,6 +1,6 @@
-using RagLab.Llm;
+using DocAI.Llm;
 
-namespace RagLab.Memory;
+namespace DocAI.Memory;
 
 public sealed class ConversationSession
 {

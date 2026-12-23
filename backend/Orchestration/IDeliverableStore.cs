@@ -1,4 +1,4 @@
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>The consolidated deliverable of a completed run (T-20).</summary>
 public sealed record DeliverableRecord(

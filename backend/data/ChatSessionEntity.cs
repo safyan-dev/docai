@@ -1,4 +1,4 @@
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 public sealed class ChatSessionEntity
 {

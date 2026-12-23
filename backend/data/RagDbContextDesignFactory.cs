@@ -2,9 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 using Microsoft.Extensions.Options;
 using Pgvector.EntityFrameworkCore;
-using RagLab.Configuration;
+using DocAI.Configuration;
 
-namespace RagLab.Data;
+namespace DocAI.Data;
 
 /// <summary>
 /// Lets `dotnet ef` build the RagDbContext model without starting the app:

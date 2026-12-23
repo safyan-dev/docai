@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using RagLab.Data;
+using DocAI.Data;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Postgres-backed run/executions store. All status transitions are optimistic CAS

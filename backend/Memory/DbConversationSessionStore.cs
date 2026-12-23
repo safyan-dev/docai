@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
-using RagLab.Data;
-using RagLab.Llm;
+using DocAI.Data;
+using DocAI.Llm;
 
-namespace RagLab.Memory;
+namespace DocAI.Memory;
 
 /// <summary>
 /// DB-backed session store: sessions are loaded from chat_sessions/chat_messages on

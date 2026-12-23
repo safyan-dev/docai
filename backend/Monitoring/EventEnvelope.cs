@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace RagLab.Monitoring;
+namespace DocAI.Monitoring;
 
 /// <summary>
 /// A single monitoring event for a run, mirroring the RagEvent discriminator style.

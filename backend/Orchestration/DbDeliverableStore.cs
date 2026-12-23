@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using RagLab.Data;
+using DocAI.Data;
 
-namespace RagLab.Orchestration;
+namespace DocAI.Orchestration;
 
 /// <summary>
 /// Postgres-backed deliverable store. The unique index on run_id makes the

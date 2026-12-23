@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public sealed record ChatTool(
     [property: JsonPropertyName("type")] string Type = "function",

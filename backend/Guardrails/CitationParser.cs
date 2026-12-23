@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace RagLab.Guardrails;
+namespace DocAI.Guardrails;
 
 /// <summary>
 /// Deterministic parser that splits agent/report text into claims and extracts [n] citations.

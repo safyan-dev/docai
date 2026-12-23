@@ -1,4 +1,4 @@
-namespace RagLab.Rag;
+namespace DocAI.Rag;
 
 public abstract record RagEvent(string Type);
 

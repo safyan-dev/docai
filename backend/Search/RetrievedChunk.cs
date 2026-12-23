@@ -1,5 +1,5 @@
-using RagLab.Documents;
+using DocAI.Documents;
 
-namespace RagLab.Search;
+namespace DocAI.Search;
 
 public sealed record RetrievedChunk(Chunk Chunk, float Score);

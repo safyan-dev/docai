@@ -2,10 +2,10 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
-using RagLab.Llm;
-using RagLab.Memory;
+using DocAI.Llm;
+using DocAI.Memory;
 
-namespace RagLab.Rag;
+namespace DocAI.Rag;
 
 public sealed class RagPipeline(
     IRetriever retriever,

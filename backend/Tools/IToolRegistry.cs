@@ -1,4 +1,4 @@
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>Registration, lookup and allowlisted execution of tools, with call logging.</summary>
 public interface IToolRegistry

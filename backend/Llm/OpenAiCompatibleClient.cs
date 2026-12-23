@@ -3,9 +3,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
-using RagLab.Configuration;
+using DocAI.Configuration;
 
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public abstract class OpenAiCompatibleClient(HttpClient http, IOptions<LlmOptions> options)
 {

@@ -1,10 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Pgvector;
 using Pgvector.EntityFrameworkCore;
-using RagLab.Data;
-using RagLab.Documents;
+using DocAI.Data;
+using DocAI.Documents;
 
-namespace RagLab.Search;
+namespace DocAI.Search;
 
 public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : IVectorStore
 {

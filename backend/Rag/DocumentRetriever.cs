@@ -1,7 +1,7 @@
-using RagLab.Llm;
-using RagLab.Search;
+using DocAI.Llm;
+using DocAI.Search;
 
-namespace RagLab.Rag;
+namespace DocAI.Rag;
 
 public sealed class DocumentRetriever(IEmbeddingClient embeddings, IVectorSearch store) : IRetriever
 {

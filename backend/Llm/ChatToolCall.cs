@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace RagLab.Llm;
+namespace DocAI.Llm;
 
 public sealed record ChatToolCall(
     [property: JsonPropertyName("id")] string Id,

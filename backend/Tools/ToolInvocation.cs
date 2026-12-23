@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace RagLab.Tools;
+namespace DocAI.Tools;
 
 /// <summary>
 /// A single tool invocation: JSON arguments, the agent/step id that invoked it,
