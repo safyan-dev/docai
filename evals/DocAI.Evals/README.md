@@ -55,6 +55,52 @@ the thresholds always apply.
 `expectedAnswerContains` (answer keyword substrings), `expectedSourceChunks` (list of
 alternatives matched by `keywords` appearing in the chunk text or by document `chunkIndex`).
 
+## Scenarios (T-32)
+
+`--scenarios` runs the end-to-end showcase scenarios — the delegation loop end to end:
+upload documents → `POST /api/tasks` → `submit` → `approve` → `runs` → poll
+`GET /api/runs/{id}` to terminal → read the run's SSE events → fetch
+`GET /api/runs/{id}/deliverable` → apply deterministic structural checks to the deliverable.
+
+```sh
+dotnet run --project evals/DocAI.Evals -- --scenarios --offline            # fakes; exit 0 gate
+dotnet run --project evals/DocAI.Evals -- --scenarios --offline --write-baseline
+dotnet run --project evals/DocAI.Evals -- --scenarios --live               # real Gemini; needs Llm:ApiKey
+```
+
+Scenario definitions live in `evals/scenarios/scenarios.json` (documents are inline `.md`
+content in the scenario file; canned offline replies use the `{docIds}` and
+`{{src:docname.md}}` templates the runner substitutes with the uploaded ids and
+`ReportConsolidator`'s source numbering). The pass snapshot is stored in
+`evals/scenarios-baseline.json` (`--write-baseline`); a scenario that passed at baseline and
+fails now is a regression → exit 1. Every scenario must also pass outright — the baseline
+never blesses a failing run.
+
+The three scenarios:
+
+- **s1 Contract comparison** — two synthetic contracts differing in exactly 5 clauses
+  (payment terms, termination date, liability cap, governing law, notice period). Checks:
+  exactly 5 difference entries, each citing both contracts, no invented clause markers.
+- **s2 Contradiction scan** — three documents where two state different storage limits
+  (100 GB vs 200 GB) and one is neutral. Checks: a Conflicting finding quoting both values.
+- **s3 Multi-doc synthesis** — four topical notes + a synthesis task. Checks: ≥3 findings,
+  every claim carries a citation, all citations resolve.
+
+**Entry parser** (`ScenarioChecks.ParseListEntries`, unit-tested in
+`tests/DocAI.UnitTests/ScenarioChecksTests.cs`): the deliverable body (content up to the
+`## Verification legend`) is split into entries — a line starting with a markdown bullet
+(`- `, `* `, `+ `) or a numbered item (`1. `, `2) `) opens an entry, immediately following
+non-blank, non-heading lines are wrapped continuations of it. Blank lines, headings, and the
+verifier's conflicting-evidence quote bullets (`- [n] doc: "..."`) are skipped; prose outside
+list entries is ignored. Both-contract coverage maps each entry's `[n]` citations through the
+deliverable's `references` to document names, so the check survives chunk-count changes.
+
+Process gates (FR-08.3): the run reaches `completed` with no error, ≥1 step per plan, all
+steps succeeded, and the SSE event stream is well-ordered (strictly increasing sequences,
+one `run.started`, steps produce output, no `run.failed`/`run.cancelled`, `deliverable`
+after `run.completed`; `step.retrying` tolerated). Reuses T-30's citation post-conditions
+(`PostConditions.ExtractCitations`/`CitationsResolve`) — not duplicated.
+
 ## Design decisions (D-18 PROPOSED)
 
 - **The eval project duplicates a minimal factory setup** (container + `WebApplicationFactory`
@@ -78,7 +124,11 @@ alternatives matched by `keywords` appearing in the chunk text or by document `c
 
 - `evals/golden/golden-set.json` — golden set (committed)
 - `evals/baseline.json` — stored metrics baseline (committed; regenerate with `--write-baseline`)
-- `evals/DocAI.Evals/Program.cs` — CLI entry (`--offline|--live`, `--baseline=`, `--golden=`, `--write-baseline`, `--verbose`)
+- `evals/scenarios/scenarios.json` — showcase scenario definitions with inline `.md` fixtures (committed, T-32)
+- `evals/scenarios-baseline.json` — stored scenarios pass baseline (committed; regenerate with `--scenarios --write-baseline`)
+- `evals/DocAI.Evals/Program.cs` — CLI entry (`--offline|--live`, `--scenarios`, `--baseline=`, `--golden=`, `--write-baseline`, `--verbose`)
 - `evals/DocAI.Evals/EvalRunner.cs` — hosting + case execution + reporting
 - `evals/DocAI.Evals/{Models,PostConditions,Metrics,Baseline,SseParser,GoldenSetFile,HashingEmbedder}.cs` — pure harness logic
-- `tests/DocAI.UnitTests/EvalHarnessTests.cs` — unit tests for the pure logic
+- `evals/DocAI.Evals/{ScenarioModels,ScenarioChecks,ScenarioBaseline,ScenarioChatClient,ScenarioRunner}.cs` — T-32 scenario harness
+- `tests/DocAI.UnitTests/EvalHarnessTests.cs` — unit tests for the golden-set pure logic
+- `tests/DocAI.UnitTests/ScenarioChecksTests.cs` — unit tests for the scenario checks (T-32)

@@ -1,0 +1,90 @@
+{
+  "name": "showcase-scenarios",
+  "scenarios": [
+    {
+      "id": "s1",
+      "title": "Contract comparison",
+      "task": "Compare contract-A.md and contract-B.md clause by clause and list every clause where the two contracts differ. For each difference cite both contracts. The two agreements are identical except for exactly five clauses: payment terms, termination date, liability cap, governing law and notice period.",
+      "docs": [
+        {
+          "name": "contract-A.md",
+          "content": "# Master Services Agreement — Contract A\n\n## Payment terms\nAll invoices are payable within net 30 days after invoice date.\n\n## Termination date\nThis agreement terminates on 31 December 2026 unless renewed in writing.\n\n## Limitation of liability\nThe total liability of either party is capped at $50,000.\n\n## Governing law\nThis agreement is governed by the laws of Delaware.\n\n## Notice period\nEither party may terminate for convenience with 30 days written notice.\n\n## Confidentiality\nEach party shall keep confidential information secret for 3 years.\n"
+        },
+        {
+          "name": "contract-B.md",
+          "content": "# Master Services Agreement — Contract B\n\n## Payment terms\nAll invoices are payable within net 60 days after invoice date.\n\n## Termination date\nThis agreement terminates on 30 June 2027 unless renewed in writing.\n\n## Limitation of liability\nThe total liability of either party is capped at $100,000.\n\n## Governing law\nThis agreement is governed by the laws of California.\n\n## Notice period\nEither party may terminate for convenience with 60 days written notice.\n\n## Confidentiality\nEach party shall keep confidential information secret for 3 years.\n"
+        }
+      ],
+      "planReply": "{ \"goal\": \"Compare contract A and contract B clause by clause and list every differing clause\", \"steps\": [ { \"id\": \"s1\", \"agent\": \"retriever\", \"title\": \"Collect clauses\", \"instruction\": \"Collect the payment terms, termination date, liability cap, governing law and notice period clauses from both contracts.\", \"tools\": [\"search_docs\"], \"inputScope\": { \"documentIds\": [{docIds}] } }, { \"id\": \"s2\", \"agent\": \"writer\", \"title\": \"Compare clauses\", \"instruction\": \"Compare both contracts clause by clause and write the difference list, citing both contracts for each difference.\", \"dependsOn\": [\"s1\"], \"tools\": [\"compare\"], \"inputScope\": { \"documentIds\": [{docIds}] } } ], \"deliverable\": { \"title\": \"Contract difference report\", \"format\": \"report\" } }",
+      "stepReply": "Collected the payment terms, termination date, liability cap, governing law and notice period clauses from both contracts.",
+      "consolidatorReply": "1. Payment terms differ: contract A requires payment within \"net 30 days after invoice date\" while contract B requires \"net 60 days after invoice date\" [{{src:contract-A.md}}] [{{src:contract-B.md}}].\n2. Termination date differs: contract A terminates on \"31 December 2026\" while contract B terminates on \"30 June 2027\" [{{src:contract-A.md}}] [{{src:contract-B.md}}].\n3. Liability cap differs: contract A caps liability at \"$50,000\" while contract B caps it at \"$100,000\" [{{src:contract-A.md}}] [{{src:contract-B.md}}].\n4. Governing law differs: contract A is governed by \"the laws of Delaware\" while contract B is governed by \"the laws of California\" [{{src:contract-A.md}}] [{{src:contract-B.md}}].\n5. Notice period differs: contract A requires \"30 days written notice\" while contract B requires \"60 days written notice\" [{{src:contract-A.md}}] [{{src:contract-B.md}}].",
+      "checks": {
+        "differenceMarkers": ["differ", "differs", "difference", "amended", "changed"],
+        "clauseMarkers": ["payment terms", "termination date", "liability cap", "governing law", "notice period"],
+        "forbiddenClauseMarkers": ["confidentiality", "indemnification", "force majeure", "warranty", "non-compete", "auto-renewal"],
+        "expectedDifferences": 5,
+        "requiredDocNames": ["contract-A.md", "contract-B.md"],
+        "minConflicting": 0,
+        "minFindings": 0
+      }
+    },
+    {
+      "id": "s2",
+      "title": "Contradiction scan",
+      "task": "Scan the attached documents for contradictions about technical limits. Flag every conflicting numeric fact and quote both sources for each conflict.",
+      "docs": [
+        {
+          "name": "policy-overview.md",
+          "content": "# Service Policy Overview\n\nThis service stores customer files in the cloud and charges by seat. Accounts are billed monthly at the start of each billing cycle. The service is designed for teams that need shared document workspaces. Support requests are answered within one business day. This overview does not restate technical limits; the usage guide and the release notes are the authoritative sources for those.\n"
+        },
+        {
+          "name": "usage-guide.md",
+          "content": "# Usage Guide\n\nEach workspace includes 100 GB of storage. When a workspace approaches its limit the owner receives a warning and can archive old files. Storage resets never happen automatically.\n"
+        },
+        {
+          "name": "release-notes.md",
+          "content": "# Release Notes\n\nAs of version 2.0, each workspace includes 200 GB of storage. Version 2.0 also added shared folders and audit logs. No other limits changed in this release.\n"
+        }
+      ],
+      "planReply": "{ \"goal\": \"Find contradictions about technical limits across the attached documents\", \"steps\": [ { \"id\": \"s1\", \"agent\": \"retriever\", \"title\": \"Collect limit statements\", \"instruction\": \"Collect every statement about technical limits such as storage size from the three documents.\", \"tools\": [\"search_docs\"], \"inputScope\": { \"documentIds\": [{docIds}] } }, { \"id\": \"s2\", \"agent\": \"analyzer\", \"title\": \"Detect conflicts\", \"instruction\": \"Compare the collected statements and flag conflicting numeric facts, quoting both sources.\", \"dependsOn\": [\"s1\"], \"tools\": [\"compare\", \"verify_claim\"], \"inputScope\": { \"documentIds\": [{docIds}] } } ], \"deliverable\": { \"title\": \"Contradiction scan report\", \"format\": \"report\" } }",
+      "stepReply": "Collected the technical limit statements from the policy overview, usage guide and release notes.",
+      "consolidatorReply": "1. The storage limit is stated as \"100 GB of storage\" in the usage guide but \"200 GB of storage\" in the release notes [{{src:policy-overview.md}}] [{{src:usage-guide.md}}] [{{src:release-notes.md}}].\n2. Accounts are \"billed monthly\" [{{src:policy-overview.md}}].\n3. Support requests are answered \"within one business day\" [{{src:policy-overview.md}}].",
+      "checks": {
+        "conflictValues": ["100 GB", "200 GB"],
+        "minConflicting": 1,
+        "minFindings": 0
+      }
+    },
+    {
+      "id": "s3",
+      "title": "Multi-doc synthesis",
+      "task": "Synthesize the attached notes into one market brief with at least three findings. Every claim must cite its source document.",
+      "docs": [
+        {
+          "name": "market-overview.md",
+          "content": "# Market Overview\n\nThe document workspace market is growing at 18 percent year over year. Buyers consolidate point tools into single workspaces. Mid-size teams drive most of the new demand.\n"
+        },
+        {
+          "name": "competitor-notes.md",
+          "content": "# Competitor Notes\n\nThe leading competitors bundle support and onboarding into their plans. They market strongest on integrations. Two of the top three vendors raised prices this year.\n"
+        },
+        {
+          "name": "customer-feedback.md",
+          "content": "# Customer Feedback\n\nCustomers rate ease of use as the top satisfaction driver. The second most mentioned theme is search quality. Users ask most often for better export options.\n"
+        },
+        {
+          "name": "pricing-tiers.md",
+          "content": "# Pricing Tiers\n\nThe entry tier is priced at $15 per seat. The team tier adds governance controls at $25 per seat. Enterprise pricing is quoted individually.\n"
+        }
+      ],
+      "planReply": "{ \"goal\": \"Synthesize the attached notes into one market brief\", \"steps\": [ { \"id\": \"s1\", \"agent\": \"retriever\", \"title\": \"Collect source material\", \"instruction\": \"Collect the market growth, competitor, customer feedback and pricing statements from the four notes.\", \"tools\": [\"search_docs\"], \"inputScope\": { \"documentIds\": [{docIds}] } }, { \"id\": \"s2\", \"agent\": \"writer\", \"title\": \"Write the brief\", \"instruction\": \"Write the market brief with at least three findings, citing each claim to its source document.\", \"dependsOn\": [\"s1\"], \"tools\": [\"summarize\"], \"inputScope\": { \"documentIds\": [{docIds}] } } ], \"deliverable\": { \"title\": \"Market brief\", \"format\": \"report\" } }",
+      "stepReply": "Collected the market, competitor, customer feedback and pricing statements from the four notes.",
+      "consolidatorReply": "1. The document workspace market is growing at \"18 percent year over year\" [{{src:market-overview.md}}].\n2. Leading competitors bundle \"support and onboarding\" into their plans [{{src:competitor-notes.md}}].\n3. Customers rate \"ease of use\" as the top satisfaction driver [{{src:customer-feedback.md}}].\n4. The entry tier is priced at \"$15 per seat\" [{{src:pricing-tiers.md}}].",
+      "checks": {
+        "minFindings": 3,
+        "minConflicting": 0,
+        "requireAllCited": true
+      }
+    }
+  ]
+}

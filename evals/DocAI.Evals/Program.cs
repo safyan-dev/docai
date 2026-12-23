@@ -1,10 +1,12 @@
 using DocAI.Evals;
 
 // T-30: golden-set retrieval/answer evaluation harness.
-// Usage: dotnet run --project evals/DocAI.Evals -- [--offline|--live] [--baseline <path>] [--write-baseline] [--verbose]
+// T-32: showcase scenario harness (--scenarios) — see evals/DocAI.Evals/README.md, "Scenarios".
+// Usage: dotnet run --project evals/DocAI.Evals -- [--offline|--live] [--scenarios] [--baseline <path>] [--write-baseline] [--verbose]
 //   --offline (default)   host the backend in-process with FakeChatClient/FakeEmbeddingClient (no real LLM calls)
 //   --live                real Gemini via the backend's configured OpenAI-compatible clients (manual/nightly lane)
-//   --baseline <path>     compare against a stored baseline (default evals/baseline.json); regression => exit 1
+//   --scenarios           run the E2E showcase scenarios (evals/scenarios/scenarios.json) instead of the golden set
+//   --baseline <path>     compare against a stored baseline (default evals/baseline.json; scenarios: evals/scenarios-baseline.json); regression => exit 1
 //   --write-baseline      store the current metrics as the baseline
 //   --verbose             print answers and passing checks per case
 // Exit codes: 0 = all gates pass, 1 = failing cases or metric gates, 2 = environment/usage error.
@@ -12,6 +14,7 @@ using DocAI.Evals;
 var live = false;
 var writeBaseline = false;
 var verbose = false;
+var scenarios = false;
 string? goldenPath = null;
 string? baselinePath = null;
 
@@ -21,6 +24,7 @@ foreach (var argument in args)
     {
         case "--offline": break;
         case "--live": live = true; break;
+        case "--scenarios": scenarios = true; break;
         case "--write-baseline": writeBaseline = true; break;
         case "--verbose": verbose = true; break;
         default:
@@ -43,6 +47,18 @@ if (root is null)
 {
     Console.Error.WriteLine("error: could not locate the repository root (walked up looking for sample-faq.md)");
     return 2;
+}
+
+if (scenarios)
+{
+    var scenariosPath = Path.Combine(root, "evals", "scenarios", "scenarios.json");
+    if (!File.Exists(scenariosPath))
+    {
+        Console.Error.WriteLine($"error: scenario set not found at {scenariosPath}");
+        return 2;
+    }
+
+    return await ScenarioRunner.RunAsync(new ScenarioOptions(live, root, scenariosPath, baselinePath, writeBaseline, verbose), Console.Out);
 }
 
 goldenPath ??= Path.Combine(root, "evals", "golden", "golden-set.json");
