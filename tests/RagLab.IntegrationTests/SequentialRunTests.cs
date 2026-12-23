@@ -168,6 +168,8 @@ public sealed class SequentialRunTests(RagLabApp app) : IAsyncLifetime
             "step.started", "step.output", "run.progress",
             "step.started", "step.output", "run.progress",
             "run.completed",
+            // T-20 consolidation publishes the deliverable after run.completed.
+            "deliverable",
         ], events.Select(e => e.Type).ToArray());
         Assert.Equal([1, 2, 3], events
             .Where(e => e.Type == "run.progress")

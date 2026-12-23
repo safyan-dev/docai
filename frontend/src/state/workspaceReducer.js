@@ -28,6 +28,11 @@ export const initialWorkspaceState = {
   busy: false,         // a chat response is streaming/revealing
   uploading: false,    // a document upload/embed is in flight
   input: "",           // chat composer value
+  // Ask scope (T-25): which documents the chat retrieves from.
+  // mode 'all' = "All documents" = NO documentIds in the chat request (the
+  // server already treats a missing DocumentIds as no filter — today's
+  // behavior, preserved exactly). mode 'custom' + ids = filtered retrieval.
+  askScope: { mode: "all", ids: [] },
 };
 
 export function initWorkspaceState() {
@@ -53,6 +58,9 @@ Action shapes (type -> payload):
   DRAWER_CLOSE     {}
   ROUTE_PARSED     { mode, reviewTaskId }           apply parseHash(location.hash)
   DOC_REMOVED      { docId }                        drop chat + active/ drawer references
+  SCOPE_ALL        {}                               askScope -> "All documents" (no filter)
+  SCOPE_TOGGLE_DOC { docId, activeDocId }           toggle one doc in the custom scope;
+                                                    leaving 'all' seeds ids with the active doc
 */
 export function reducer(state, action) {
   switch (action.type) {
@@ -113,15 +121,36 @@ export function reducer(state, action) {
     case "DOC_REMOVED": {
       const chats = { ...state.chats };
       delete chats[action.docId];
+      // Drop the removed doc from the ask scope; an empty custom scope
+      // collapses back to "All documents".
+      const ids = state.askScope.ids.filter(id => id !== action.docId);
+      const askScope = ids.length ? { mode: "custom", ids } : { mode: "all", ids: [] };
       return {
         ...state,
         chats,
+        askScope,
         activeDocId: state.activeDocId === action.docId ? null : state.activeDocId,
         drawer:
           state.drawer?.type === "chunks" && state.drawer.payload.id === action.docId
             ? null
             : state.drawer,
       };
+    }
+    case "SCOPE_ALL":
+      return { ...state, askScope: { mode: "all", ids: [] } };
+    case "SCOPE_TOGGLE_DOC": {
+      if (state.askScope.mode === "all") {
+        // Leaving "All documents" starts the custom scope with the current
+        // doc pre-selected, plus the doc the user just checked.
+        const ids = [...new Set([state.activeDocId, action.docId].filter(Boolean))];
+        return { ...state, askScope: { mode: "custom", ids } };
+      }
+      const ids = state.askScope.ids.includes(action.docId)
+        ? state.askScope.ids.filter(id => id !== action.docId)
+        : [...state.askScope.ids, action.docId];
+      return ids.length
+        ? { ...state, askScope: { mode: "custom", ids } }
+        : { ...state, askScope: { mode: "all", ids: [] } };
     }
     default:
       return state;

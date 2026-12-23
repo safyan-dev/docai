@@ -52,6 +52,11 @@ export default function WorkspaceShell({ ws }) {
               : <ChatView
                   activeDoc={ws.activeDoc}
                   activeDocId={state.activeDocId}
+                  docs={state.docs}
+                  scope={state.askScope}
+                  toggleScopeDoc={ws.toggleScopeDoc}
+                  setScopeAll={ws.setScopeAll}
+                  openEvidence={ws.openEvidence}
                   msgs={ws.msgs}
                   busy={state.busy}
                   input={state.input}
