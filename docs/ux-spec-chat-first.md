@@ -359,6 +359,8 @@ Focus order follows DOM order = visual order (rail → chat column top-to-bottom
 
 ## 10. Visual system — tokens (CSS custom properties)
 
+> **SUPERSEDED (2026-12-23, D-21, user direction):** the design values in this section are replaced by `frontend/design.md` as the source of design truth (Databricks-red primary, navy/ink darks, DM Sans + DM Mono, square controls). The structure of this section (token roles, badge rule, motion gating, accessibility floor) still applies; T-34's `styles.css` implements `design.md`'s values under the same token names. The original ledger-green tables are kept below for history.
+
 Product register → **Whisper** commitment: neutrals carry the surface; one hue does the work. All values OKLCH, three decimals for L/C, no pure black/white/gray.
 
 ### 10.1 Color — hue decision
