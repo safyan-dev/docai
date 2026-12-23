@@ -1,7 +1,7 @@
 # DocAI — Implementation Status
 
-**Status:** DRAFT — verified against `main` on 2026-12-22
-**Suite state at pause:** 191 unit tests + 58 integration tests; **1 intermittent failure** (see §Known issues).
+**Status:** DRAFT — verified against `main` on 2026-12-22; suite re-verified 2026-12-23 after T-30
+**Suite state:** 243 unit tests + 61 integration tests (T-30 adds the 52 harness unit tests); **1 intermittent failure** (see §Known issues).
 **Commit of record:** `9a57b54` (Merge PR #21 — T-20).
 
 ## 1. How to read this document
@@ -45,6 +45,12 @@ This is the living inventory of what is built. BMAD agents update §3–§5 as t
 
 `GET/POST/DELETE /api/docs`, `GET /api/docs/{id}/chunks`, `POST /api/chat` (SSE), `POST /api/tasks`, `POST /api/plans/{id}/submit|approve|discard|runs`, `GET /api/runs[?status]`, `GET /api/runs/{id}`, `POST /api/runs/{id}/cancel`, `GET /api/runs/{id}/events` (SSE), `GET /api/runs/{id}/deliverable`, `GET /api/runs/{id}/deliverable/download`, `GET /health`.
 
+### Evaluation harness (merged)
+
+| Test case | What it proved | Key files |
+|---|---|---|
+| T-30 | Golden-set eval harness: 15 answerable + 3 no-answer cases over `sample-faq.md`; deterministic post-conditions (citation resolution/presence, refusal + zero fabricated citations, quoted spans) as pure unit-tested functions; hit@4/MRR/false-retrieval metrics from trace sources; threshold + baseline regression gates; offline lane (in-process backend, Testcontainers Postgres, `FakeChatClient`/TF-IDF `FakeEmbeddingClient`, no LLM calls) exits 0 end-to-end; live lane uses real Gemini | `evals/golden/golden-set.json`, `evals/DocAI.Evals/*`, `evals/baseline.json`, `tests/DocAI.UnitTests/EvalHarnessTests.cs` |
+
 ## 3. In flight — completed by agents but NOT merged (preserved)
 
 | Test case | Branch | Content |
@@ -63,7 +69,6 @@ These were built test-first against the same suite and were awaiting PR merge wh
 - **T-27** Run monitor timeline (frontend)
 - **T-28** Review findings + deliverable viewer (frontend)
 - **T-29** Trust & edge states (frontend)
-- **T-30** Golden-set eval script (`evals/`)
 - **T-31** Red-team injection suite (behavioral, real LLM)
 - **T-32** E2E showcase scenarios (contract comparison etc.)
 - **T-33** CI workflows (`ci.yml` LLM-free per commit, `nightly.yml` eval gates)

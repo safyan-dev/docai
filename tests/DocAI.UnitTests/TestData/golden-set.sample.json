@@ -1,0 +1,27 @@
+{
+  "name": "unit-fixture",
+  "docFile": "sample-faq.md",
+  "cases": [
+    {
+      "id": "faq-01",
+      "question": "How much does the Team plan cost per user per month?",
+      "type": "answerable",
+      "expectedAnswerContains": ["$12", "100 GB"],
+      "expectedSourceChunks": [{ "keywords": ["Team costs $12"] }]
+    },
+    {
+      "id": "faq-02",
+      "question": "What file types are rejected?",
+      "type": "answerable",
+      "expectedAnswerContains": ["ZIP"],
+      "expectedSourceChunks": [{ "keywords": ["ZIP archives", "rejected"] }]
+    },
+    {
+      "id": "no-01",
+      "question": "What is the stock ticker symbol?",
+      "type": "no-answer",
+      "expectedAnswerContains": [],
+      "expectedSourceChunks": []
+    }
+  ]
+}
