@@ -381,10 +381,21 @@ public sealed class SseParserTests
 
 public sealed class GoldenSetFileTests
 {
+    // Resolve TestData from the source tree: the csproj Content copy is not reliable
+    // across SDK incremental-build states, and these fixtures are source artifacts.
+    static string TestDataPath(string fileName)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "backend", "DocAI.csproj")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return Path.Combine(dir!.FullName, "tests", "DocAI.UnitTests", "TestData", fileName);
+    }
+
     [Fact]
     public void Loads_and_parses_golden_set()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "TestData", "golden-set.sample.json");
+        var path = TestDataPath("golden-set.sample.json");
         var golden = GoldenSetFile.Load(path);
 
         Assert.Equal("sample-faq.md", golden.DocFile);
@@ -403,7 +414,7 @@ public sealed class GoldenSetFileTests
     [Fact]
     public void Rejects_case_with_empty_question()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "TestData", "golden-set.invalid.json");
+        var path = TestDataPath("golden-set.invalid.json");
         Assert.ThrowsAny<Exception>(() => GoldenSetFile.Load(path));
     }
 }
