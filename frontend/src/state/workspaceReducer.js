@@ -83,6 +83,7 @@ export const initialWorkspaceState = {
     runId: null,       // run started from this plan (T-29 frozen-plan notice)
   },
   review: initReviewState(),  // T-27..T-29 slice kept for T-36 (run-card rebuild)
+  runCards: {},       // T-36 M-05 run cards, keyed by runId (run/ action slice)
 };
 
 export function initReviewState() {
@@ -96,6 +97,19 @@ export function initReviewState() {
     tasks: [],          // task-list slice: [{ id, planId, status, error, startedAt, ... }] (kept for T-36)
     taskFilter: "all",  // 'all' | 'running' | 'completed' | 'failed' | 'cancelled'
     activeTab: "timeline", // 'timeline' | 'findings'
+  };
+}
+
+export function initRunCard(runId) {
+  return {
+    runId,
+    run: null,          // GET /api/runs/{id} shape, event-patched between refreshes
+    events: [],         // snapshot-then-live envelopes, oldest first
+    deliverable: null,  // { title, content, references, verification } when present
+    error: null,        // detail/stream failure (the snapshot still renders)
+    notFound: false,    // 404 from the detail fetch — "run no longer exists"
+    reconnecting: false,// live subscription dropped; banner + REST truth
+    cancelNote: null,   // 409 second-cancel / terminal-cancel message
   };
 }
 
@@ -139,6 +153,10 @@ Action shapes (type -> payload):
   -- review run monitor (T-27..T-29 slice, kept for T-36) --
   REVIEW_OPEN | REVIEW_RUN_SET | REVIEW_EVENT | REVIEW_DELIVERABLE_SET | REVIEW_ERROR
   REVIEW_NOT_FOUND | REVIEW_TASKS_SET | REVIEW_TASK_FILTER_SET | REVIEW_TAB_SET
+  -- run card (T-36 M-05 slice, keyed by runId; `run/` prefix is the T-35 handoff) --
+  run/open { runId } | run/set { runId, run } | run/event { envelope }
+  run/deliverable { runId, deliverable } | run/error { runId, error }
+  run/not-found { runId } | run/reconnecting { runId, value } | run/cancel-note { runId, note }
 */
 export function reducer(state, action) {
   switch (action.type) {
@@ -343,6 +361,81 @@ export function reducer(state, action) {
       return { ...state, review: { ...state.review, taskFilter: action.filter } };
     case "REVIEW_TAB_SET":
       return { ...state, review: { ...state.review, activeTab: action.tab } };
+    // ---- T-36 run-card slice (M-05), action prefix `run/`, keyed by runId --
+    // T-35 coordination: `run/open { runId }` is the handoff entry point.
+    // When T-35's Approve & run creates a run it dispatches run/open (and
+    // appends/focuses the M-05 message); useWorkspace.openRun implements the
+    // subscribe + append path both callers share.
+    case "run/open": {
+      if (state.runCards[action.runId]) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: initRunCard(action.runId) },
+      };
+    }
+    case "run/set": {
+      const card = state.runCards[action.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: { ...card, run: action.run, error: null } },
+      };
+    }
+    case "run/event": {
+      const card = state.runCards[action.envelope.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: {
+          ...state.runCards,
+          [action.envelope.runId]: {
+            ...card,
+            events: [...card.events, action.envelope],
+            run: patchRunFromEvent(card.run, action.envelope),
+          },
+        },
+      };
+    }
+    case "run/deliverable": {
+      const card = state.runCards[action.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: { ...card, deliverable: action.deliverable } },
+      };
+    }
+    case "run/error": {
+      const card = state.runCards[action.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: { ...card, error: action.error } },
+      };
+    }
+    case "run/not-found": {
+      const card = state.runCards[action.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: { ...card, notFound: true } },
+      };
+    }
+    case "run/reconnecting": {
+      const card = state.runCards[action.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: { ...card, reconnecting: action.value } },
+      };
+    }
+    case "run/cancel-note": {
+      const card = state.runCards[action.runId];
+      if (!card) return state;
+      return {
+        ...state,
+        runCards: { ...state.runCards, [action.runId]: { ...card, cancelNote: action.note ?? null } },
+      };
+    }
     default:
       return state;
   }
@@ -365,6 +458,12 @@ function patchRunFromEvent(run, envelope) {
   }
   if (type === "run.failed") {
     return { ...(run ?? { id: envelope.runId }), status: "failed", error: payload?.error ?? run?.error ?? "Run failed",
+      finishedAt: run?.finishedAt ?? envelope.timestampUtc };
+  }
+  if (type === "run.cancelled") {
+    // D-19: published exactly once by the CAS; rows settle skipped on the
+    // detail refresh that follows.
+    return { ...(run ?? { id: envelope.runId }), status: "cancelled",
       finishedAt: run?.finishedAt ?? envelope.timestampUtc };
   }
   if (type === "error") {

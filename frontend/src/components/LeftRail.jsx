@@ -5,16 +5,16 @@ import { fmtRelative, middleTruncate } from "./format.js";
 // Supporting rail (spec §4.1): Documents (with per-file pipeline status dots,
 // never color alone) + Runs (live/recent, capped 8). The rail is not a drop
 // zone — the Add documents button (multi-file picker) is the keyboard path
-// for M-02. Run rows are plain rows, not buttons: clicking behavior (scroll
-// to / re-attach cards) is T-36, and a fake affordance now would be a dead
-// end. GET /api/runs exposes planId but not the plan goal, so the plan id
+// for M-02. Run rows open the M-05 card by runId (T-36): an existing card in
+// the stream is focused; otherwise one is appended and subscribed.
+// GET /api/runs exposes planId but not the plan goal, so the plan id
 // stands in as the row label (tolerated gap, same as the ReviewView precedent).
 const RUN_STATUS = {
   pending: "Pending", running: "Running", completed: "Completed",
   failed: "Failed", cancelled: "Cancelled",
 };
 
-export default function LeftRail({ docs, messages, runs, uploadFiles, removeDoc, inspectDoc }) {
+export default function LeftRail({ docs, messages, runs, uploadFiles, removeDoc, inspectDoc, openRun }) {
   return (
     <div className="rail-scroll">
       <section className="rail-sec" aria-label="Documents">
@@ -43,13 +43,16 @@ export default function LeftRail({ docs, messages, runs, uploadFiles, removeDoc,
                 : run.status === "failed" ? "failed"
                 : run.status === "cancelled" ? "cancelled" : "processing";
               return (
-                <li key={run.id} className="rail-run">
-                  <span className={`status-dot ${cls}`} aria-hidden="true" />
-                  <span className="status-word">{RUN_STATUS[run.status] ?? run.status}</span>
-                  <span className="rail-run-label" title={run.error ?? undefined}>
-                    {run.planId ? `Plan ${run.planId.slice(0, 8)}` : run.id.slice(0, 8)}
-                  </span>
-                  <span className="rail-run-time">{run.createdAt ? fmtRelative(run.createdAt) : ""}</span>
+                <li key={run.id}>
+                  <button type="button" className="rail-run" title={`Open run ${run.id.slice(0, 8)}`}
+                    onClick={() => openRun(run.id)}>
+                    <span className={`status-dot ${cls}`} aria-hidden="true" />
+                    <span className="status-word">{RUN_STATUS[run.status] ?? run.status}</span>
+                    <span className="rail-run-label" title={run.error ?? undefined}>
+                      {run.planId ? `Plan ${run.planId.slice(0, 8)}` : run.id.slice(0, 8)}
+                    </span>
+                    <span className="rail-run-time">{run.createdAt ? fmtRelative(run.createdAt) : ""}</span>
+                  </button>
                 </li>
               );
             })}

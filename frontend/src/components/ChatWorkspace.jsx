@@ -3,6 +3,7 @@ import LeftRail from "./LeftRail.jsx";
 import Composer from "./Composer.jsx";
 import DocumentMessage from "./DocumentMessage.jsx";
 import AnswerMessage, { StreamPulse } from "./AnswerMessage.jsx";
+import RunProgressCard from "./RunProgressCard.jsx";
 import EvidenceDrawer from "./EvidenceDrawer.jsx";
 import Toaster from "./Toaster.jsx";
 import Timestamp from "./Timestamp.jsx";
@@ -114,6 +115,7 @@ export default function ChatWorkspace({ ws }) {
                 uploadFiles={ws.uploadFiles}
                 removeDoc={ws.removeDoc}
                 inspectDoc={ws.inspectDoc}
+                openRun={ws.openRun}
               />
             </aside>
           )}
@@ -153,6 +155,15 @@ export default function ChatWorkspace({ ws }) {
                         />
                       )}
                       {m.kind === "user" && <p className="user-text">{m.text}</p>}
+                      {m.kind === "run" && (
+                        <RunProgressCard
+                          msg={m}
+                          card={state.runCards[m.runId]}
+                          runCancel={ws.runCancel}
+                          retryRunStream={ws.retryRunStream}
+                          announce={ws.announce}
+                        />
+                      )}
                       {m.kind === "system" && <SystemMessage msg={m} ws={ws} />}
                     </div>
                     <span className="msg-meta"><Timestamp at={m.at} /></span>
