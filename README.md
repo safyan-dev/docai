@@ -1,81 +1,55 @@
 # DocAI
 
-**DocAI is an open-source agentic document workspace.** Upload your documents, ask grounded questions with citations — or delegate multi-document work to AI agents that plan the work, show you the plan for approval, execute it step by step, and deliver a report where every finding is backed by its source.
+Upload documents, ask questions or request a report — get **cited** answers through a small, fixed agent pipeline behind a simple chat UI.
 
-You describe outcomes, not agents. DocAI plans how to get there — you approve before anything runs.
+**V1 spec (source of truth):** [`spec/SPEC-docai-v1.md`](spec/SPEC-docai-v1.md) · [`spec/capability-map.md`](spec/capability-map.md) · [`docs/architecture.md`](docs/architecture.md)
 
 ## What it does
 
-DocAI has three modes around one workspace:
-
-- **Ask** — upload `.txt`/`.md` documents and question them with retrieval-augmented generation. Every answer carries numbered citations you can click to inspect the exact source chunk that grounded it.
-- **Delegate** — describe a task in plain language ("compare the refund policies in these two documents and summarize the differences"). DocAI generates an execution plan with typed steps, shows it as editable cards, and runs it only after you approve. Specialized agents execute the steps using a fixed set of read-only tools over your documents.
-- **Review** — every run keeps a full audit trail: the frozen approved plan, per-step statuses, tool calls, retries, and token usage. Findings in the deliverable are labeled **Verified**, **Unverified**, or **Conflicting** against the actual source chunks, and conflicting evidence is quoted side by side — never silently resolved.
-
-The trust model is the product: every claim cites a resolvable source, unverified claims are visibly distinct, agent agreement is never treated as proof of correctness, and you can replay any past run.
+- **Upload** — Up to five documents per chat; parallel processing per file until each is ready.
+- **Quick ask** — Factual questions → retrieval → streamed answer with citations (no verifier chain).
+- **Report / analyze** — Compare or synthesize → document workers → verifier → writer → markdown with citations.
+- **Sessions** — Reopen earlier chats; progress and evidence stay visible — no plan-approval or delegate mode.
 
 ## How it works
 
-- **Backend:** ASP.NET Core (.NET 10) with a custom lightweight agent orchestrator — planner, sequential step runner, tool registry with allowlists, background run worker, and per-run event streaming (SSE). No agent framework.
-- **Retrieval:** PostgreSQL with `pgvector` (HNSW cosine index) for embeddings and document scoping.
-- **LLM:** Google Gemini via its OpenAI-compatible endpoint (`gemini-embedding-001` for embeddings, `gemini-3.5-flash-lite` for generation) — any OpenAI-compatible provider works through the same client seam.
-- **Guardrails:** document text is data-fenced inside prompts, scanned for instruction-injection patterns at ingest, and every deliverable claim is verified against its cited source by deterministic checks — not by the model's own confidence.
-- **Frontend:** React + Vite, one workspace with hash-routed modes and a universal inspector drawer.
+- **Backend:** ASP.NET Core (.NET 10), custom orchestrator, PostgreSQL + `pgvector`.
+- **LLM:** Gemini via OpenAI-compatible API (embeddings + chat).
+- **Frontend:** React + Vite, chat-first workspace (shadcn-style).
 
-Full product and engineering contracts live in [`docs/`](docs/): [project constitution](docs/project-constitution.md), [product brief](docs/product-brief.md), [functional requirements](docs/functional-requirements.md), [user journeys](docs/user-journeys.md), [decision log](docs/decision-log.md), and the [current implementation status](docs/implementation-status.md).
+Legacy delegate/plan-approve documentation is archived under [`docs/archive/legacy/`](docs/archive/legacy/README.md).
 
 ## Requirements
 
 - .NET 10 SDK
-- Node.js and npm
-- PostgreSQL with the `pgvector` extension installed
+- Node.js 20+ and npm
+- PostgreSQL with the `pgvector` extension
 - A Google Gemini API key
 
-The backend runs its EF Core migrations and enables the `vector` extension when it starts. The PostgreSQL user must have permission to create the extension, or it must already be enabled in the target database.
-
-## Configuration
-
-In `backend/appsettings.json`, set:
-
-- `ConnectionStrings:Postgres` — your PostgreSQL connection string.
-- `Llm:ApiKey` — your Google Gemini API key.
-- `Llm:BaseUrl` — the Gemini OpenAI-compatible API endpoint.
-- `Llm:ChatModel` — the generation model (default `gemini-3.5-flash-lite`).
-- `Llm:Temperature` — the generation temperature.
-- `Llm:EmbeddingModel` — the embedding model (default `gemini-embedding-001`).
-- `Llm:EmbeddingDimensions` — the embedding vector size expected by the selected model and database.
+Configure `backend/appsettings.json`: `ConnectionStrings:Postgres`, `Llm:ApiKey`, `Llm:BaseUrl`, models and embedding dimensions.
 
 ## Run
 
-Start the backend:
-
 ```bash
-cd backend
-dotnet run
+# API → http://localhost:5080
+cd backend && dotnet run
+
+# UI → http://localhost:5173
+cd frontend && npm ci && npm run dev
 ```
 
-The API listens at `http://localhost:5080`.
-
-In another terminal, start the frontend:
+## Test and build
 
 ```bash
-cd frontend
-npm install
-npm run dev
+dotnet build DocAI.slnx
+dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj
+dotnet test tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj
+cd frontend && npm ci && npm run build
+dotnet run --project evals/DocAI.Evals -- --offline
 ```
-
-Open `http://localhost:5173`.
-
-## Use
-
-1. Upload one or more `.txt` or `.md` files in the Documents panel.
-2. **Ask:** select a document scope and ask a question — inspect citations by clicking the evidence chips.
-3. **Delegate:** switch to Delegate mode, describe what you want done, review and edit the proposed plan, then approve it. Watch each step execute live.
-4. **Review:** open a finished task to see the execution timeline, the findings with their verification badges, and the consolidated report — export it as Markdown with the citation appendix.
-5. Delete documents you no longer need.
-
-The repository includes [sample-faq.md](sample-faq.md) as an example document to upload.
 
 ## Project status
 
-DocAI is under active development toward its MVP: the delegation loop (plan → approve → execute → verified deliverable) is implemented and tested; workspace polish, evaluation gates, and CI are in progress — see the [implementation status](docs/implementation-status.md) for the precise state.
+Implementation is being realigned to the V1 spec (spec-driven development). The codebase may still contain legacy delegate endpoints and UI until migration tasks land. See [`docs/README.md`](docs/README.md) for the documentation index.
+
+Sample document: [`sample-faq.md`](sample-faq.md).
