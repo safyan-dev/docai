@@ -488,12 +488,19 @@ export function useWorkspace() {
   // SourceReference carries only { doc, score, text }, so the doc is resolved
   // by name against the loaded docs list.
   function openEvidence(source) {
-    const doc = state.docs.find(d => d.name === source.doc);
+    const excerpt = source.text ?? source.excerpt;
+    const doc = source.docId
+      ? state.docs.find(d => d.id === source.docId)
+      : state.docs.find(d => d.name === source.doc);
     if (!doc) {
       showToast(`Source document "${source.doc}" is no longer available.`);
       return;
     }
-    openChunks(doc, source.text, source.score);
+    if (typeof source.chunkIndex === "number") {
+      openChunkByIndex(doc.id, doc.name, source.chunkIndex);
+      return;
+    }
+    openChunks(doc, excerpt, source.score);
   }
 
   // T-28: deliverable references carry the chunk index directly (unlike the

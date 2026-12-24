@@ -23,16 +23,17 @@ export default function AnswerMessage({ msg, streaming, docs, openEvidence }) {
       {msg.trace && chips > 0 && (
         <div className="ev-row" aria-label="Evidence">
           {sources.map((s, j) => {
-            const backing = docs.some(d => d.name === s.doc);
+            const backing = docs.some(d => (s.docId ? d.id === s.docId : d.name === s.doc));
+            const excerpt = s.text ?? s.excerpt;
             return (
               <button
                 key={j}
                 type="button"
                 className="ev-chip"
                 disabled={!backing}
-                title={backing ? s.text : "Source document was removed"}
+                title={backing ? excerpt : "Source document was removed"}
                 onClick={() => backing && openEvidence(s)}
-              >[{j + 1}] {s.doc} · chunk</button>
+              >[{j + 1}] {s.doc}{typeof s.chunkIndex === "number" ? ` · chunk ${s.chunkIndex}` : ""}</button>
             );
           })}
         </div>
