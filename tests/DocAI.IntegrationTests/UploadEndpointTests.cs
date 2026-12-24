@@ -308,6 +308,45 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SessionBatchUpload_three_txt_files_all_reach_ready()
+    {
+        const string sessionId = "parallel-batch-session";
+        var response = await app.Client.PostAsync(
+            $"/api/sessions/{sessionId}/documents",
+            FormFilesContent(
+                ("one.txt", "paragraph one alpha"),
+                ("two.md", "paragraph two beta"),
+                ("three.txt", "paragraph three gamma")));
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchUploadResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(3, payload.Documents.Count);
+        Assert.All(payload.Documents, doc => Assert.Equal("ready", doc.Status));
+
+        var list = await app.Client.GetFromJsonAsync<List<SessionDocumentListItem>>(
+            $"/api/sessions/{sessionId}/documents");
+        Assert.Equal(3, list!.Count);
+        Assert.All(list, row => Assert.Equal("ready", row.Status));
+    }
+
+    [Fact]
+    public async Task SessionBatchUpload_empty_file_fails_without_poisoning_siblings()
+    {
+        const string sessionId = "batch-empty-session";
+        var response = await app.Client.PostAsync(
+            $"/api/sessions/{sessionId}/documents",
+            FormFilesContent(("good.txt", "still good"), ("empty.txt", "")));
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchUploadResponse>();
+        Assert.Equal("ready", payload!.Documents.Single(d => d.Name == "good.txt").Status);
+        var empty = payload.Documents.Single(d => d.Name == "empty.txt");
+        Assert.Equal("failed", empty.Status);
+        Assert.Contains("empty", empty.Error ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task SessionBatchUpload_without_files_returns_400()
     {
         var response = await app.Client.PostAsync(
