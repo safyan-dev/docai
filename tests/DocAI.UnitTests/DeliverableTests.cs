@@ -224,6 +224,11 @@ sealed class FakeDocumentRepository(DocumentChunks doc) : IDocumentRepository
 
     public IReadOnlyList<DocumentInfo> GetDocuments(string sessionId) => GetDocuments();
 
+    public IReadOnlyList<SessionDocumentStatus> GetSessionDocuments(string sessionId) =>
+    [
+        new SessionDocumentStatus(doc.Id, doc.Name, doc.Chunks.Count, doc.UploadedAt, IngestStatus.Ready, null),
+    ];
+
     public DocumentChunks? GetChunks(string docId) => doc.Id == docId ? doc : null;
 
     public void Remove(string docId) { }

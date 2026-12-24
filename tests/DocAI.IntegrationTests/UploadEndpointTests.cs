@@ -267,6 +267,46 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
         Assert.Contains("Only .txt and .md", bad.Error ?? "", StringComparison.Ordinal);
     }
 
+    sealed record SessionDocumentListItem(
+        string Id,
+        string Name,
+        int Chunks,
+        string Status,
+        string? Error);
+
+    [Fact]
+    public async Task SessionDocumentsList_returns_ready_and_failed_rows_after_batch_upload()
+    {
+        const string sessionId = "list-api-session";
+        await app.Client.PostAsync(
+            $"/api/sessions/{sessionId}/documents",
+            FormFilesContent(("ready.txt", "ready content"), ("clip.mp4", "bad")));
+
+        var list = await app.Client.GetFromJsonAsync<List<SessionDocumentListItem>>(
+            $"/api/sessions/{sessionId}/documents");
+        Assert.NotNull(list);
+        Assert.Equal(2, list.Count);
+
+        var ready = Assert.Single(list, row => row.Name == "ready.txt");
+        Assert.Equal("ready", ready.Status);
+        Assert.True(ready.Chunks > 0);
+        Assert.Null(ready.Error);
+
+        var failed = Assert.Single(list, row => row.Name == "clip.mp4");
+        Assert.Equal("failed", failed.Status);
+        Assert.Equal(0, failed.Chunks);
+        Assert.Contains("Only .txt and .md", failed.Error ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SessionDocumentsList_returns_empty_for_unknown_session()
+    {
+        var list = await app.Client.GetFromJsonAsync<List<SessionDocumentListItem>>(
+            "/api/sessions/no-such-session/documents");
+        Assert.NotNull(list);
+        Assert.Empty(list);
+    }
+
     [Fact]
     public async Task SessionBatchUpload_without_files_returns_400()
     {

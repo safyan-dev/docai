@@ -11,6 +11,8 @@ public interface IDocumentRepository
 
     IReadOnlyList<DocumentInfo> GetDocuments(string sessionId);
 
+    IReadOnlyList<SessionDocumentStatus> GetSessionDocuments(string sessionId);
+
     DocumentChunks? GetChunks(string docId);
 
     void Remove(string docId);

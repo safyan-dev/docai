@@ -79,6 +79,22 @@ app.MapPost("/api/docs", async (HttpRequest req, IDocumentIngestionService inges
     return Results.Ok(new { id = result.Id, name = result.Name, chunks = result.ChunkCount });
 });
 
+app.MapGet("/api/sessions/{sessionId}/documents", (string sessionId, IDocumentRepository documents) =>
+{
+    if (string.IsNullOrWhiteSpace(sessionId)) return Results.BadRequest("sessionId is required");
+
+    return Results.Ok(documents.GetSessionDocuments(sessionId).Select(document => new
+    {
+        id = document.Id,
+        name = document.Name,
+        chunks = document.Chunks,
+        uploadedAt = document.UploadedAt,
+        status = document.Status.ToString().ToLowerInvariant(),
+        error = document.ErrorMessage,
+        injectionFindings = Array.Empty<object>(),
+    }));
+});
+
 app.MapPost("/api/sessions/{sessionId}/documents", async (
     string sessionId,
     HttpRequest req,

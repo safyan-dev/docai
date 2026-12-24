@@ -71,6 +71,24 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
         return QueryDocuments(query: db => db.Documents.Where(document => document.SessionId == sessionId));
     }
 
+    public IReadOnlyList<SessionDocumentStatus> GetSessionDocuments(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        using var db = dbFactory.CreateDbContext();
+        return db.Documents
+            .AsNoTracking()
+            .Where(document => document.SessionId == sessionId)
+            .OrderByDescending(document => document.UploadedAt)
+            .Select(document => new SessionDocumentStatus(
+                document.Id,
+                document.Name,
+                document.Chunks.Count,
+                document.UploadedAt,
+                document.Status,
+                document.ErrorMessage))
+            .ToList();
+    }
+
     public DocumentChunks? GetChunks(string docId)
     {
         using var db = dbFactory.CreateDbContext();

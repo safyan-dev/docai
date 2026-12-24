@@ -57,6 +57,22 @@ public sealed class SearchMemoryVectorStore : IVectorStore, ISessionDocumentInge
             .ToList();
     }
 
+    public IReadOnlyList<SessionDocumentStatus> GetSessionDocuments(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        return documents
+            .Where(doc => doc.SessionId == sessionId)
+            .OrderByDescending(doc => doc.Info.UploadedAt)
+            .Select(doc => new SessionDocumentStatus(
+                doc.Info.Id,
+                doc.Info.Name,
+                doc.Chunks.Count,
+                doc.Info.UploadedAt,
+                doc.Status,
+                doc.Error))
+            .ToList();
+    }
+
     public DocumentChunks? GetChunks(string docId)
     {
         var document = documents.FirstOrDefault(doc => doc.Info.Id == docId);
