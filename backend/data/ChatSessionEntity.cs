@@ -6,4 +6,5 @@ public sealed class ChatSessionEntity
     public string Summary { get; set; } = "";
     public DateTime CreatedAt { get; set; }
     public List<ChatMessageEntity> Messages { get; set; } = [];
+    public List<DocumentEntity> Documents { get; set; } = [];
 }

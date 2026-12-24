@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Pgvector.EntityFrameworkCore;
 using DocAI.Configuration;
+using DocAI.Documents;
 using DocAI.Orchestration;
 
 namespace DocAI.Data;
@@ -32,8 +33,18 @@ public sealed class RagDbContext(
                 table.HasCheckConstraint("documents_supported_extension", "name ~* '\\.(txt|md)$'"));
             entity.HasKey(document => document.Id);
             entity.Property(document => document.Id).HasColumnName("id");
+            entity.Property(document => document.SessionId).HasColumnName("session_id").IsRequired();
             entity.Property(document => document.Name).HasColumnName("name").IsRequired();
+            entity.Property(document => document.Status).HasColumnName("status").HasConversion<string>().IsRequired();
+            entity.Property(document => document.ErrorMessage).HasColumnName("error_message");
+            entity.Property(document => document.StatusUpdatedAt).HasColumnName("status_updated_at").HasDefaultValueSql("now()");
             entity.Property(document => document.UploadedAt).HasColumnName("uploaded_at").HasDefaultValueSql("now()");
+
+            entity.HasIndex(document => new { document.SessionId, document.Status });
+            entity.HasOne(document => document.Session)
+                .WithMany(session => session.Documents)
+                .HasForeignKey(document => document.SessionId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ChunkEntity>(entity =>

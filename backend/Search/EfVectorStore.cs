@@ -17,20 +17,28 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
         using var transaction = db.Database.BeginTransaction();
 
         var name = items[0].DocName;
+        var now = DateTime.UtcNow;
+        EnsureUploadSession(db);
         var document = db.Documents.FirstOrDefault(existing => existing.Name == name);
         if (document is null)
         {
             document = new DocumentEntity
             {
                 Id = items[0].DocId,
+                SessionId = DocumentSessionKeys.UnscopedUpload,
                 Name = name,
-                UploadedAt = DateTime.UtcNow
+                Status = IngestStatus.Ready,
+                StatusUpdatedAt = now,
+                UploadedAt = now
             };
             db.Documents.Add(document);
         }
         else
         {
-            document.UploadedAt = DateTime.UtcNow;
+            document.UploadedAt = now;
+            document.Status = IngestStatus.Ready;
+            document.StatusUpdatedAt = now;
+            document.ErrorMessage = null;
             db.Chunks.RemoveRange(db.Chunks.Where(chunk => chunk.DocumentId == document.Id));
             db.SaveChanges();
         }
@@ -122,5 +130,19 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
                 new Chunk(row.DocumentId, row.DocumentName, row.ChunkIndex, row.Text, row.Embedding.ToArray()),
                 (float)(1 - row.Distance)))
             .ToList();
+    }
+
+    static void EnsureUploadSession(RagDbContext db)
+    {
+        var id = DocumentSessionKeys.UnscopedUpload;
+        if (db.ChatSessions.Any(session => session.Id == id)) return;
+
+        db.ChatSessions.Add(new ChatSessionEntity
+        {
+            Id = id,
+            Summary = "Legacy unscoped uploads",
+            CreatedAt = DateTime.UtcNow
+        });
+        db.SaveChanges();
     }
 }

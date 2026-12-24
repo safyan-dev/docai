@@ -105,6 +105,28 @@ public sealed class MigrationTests(DocAIApp app) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Documents_has_session_and_ingest_status_columns()
+    {
+        var columns = await Query(
+            "SELECT column_name FROM information_schema.columns " +
+            "WHERE table_schema = 'public' AND table_name = 'documents' ORDER BY column_name");
+        Assert.Contains("error_message", columns);
+        Assert.Contains("session_id", columns);
+        Assert.Contains("status", columns);
+        Assert.Contains("status_updated_at", columns);
+    }
+
+    [Fact]
+    public async Task Documents_session_id_references_chat_sessions()
+    {
+        var targets = await Query(
+            "SELECT ccu.table_name FROM information_schema.table_constraints tc " +
+            "JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = tc.constraint_name " +
+            "WHERE tc.constraint_type = 'FOREIGN KEY' AND tc.table_name = 'documents' AND tc.constraint_schema = 'public'");
+        Assert.Contains("chat_sessions", targets);
+    }
+
+    [Fact]
     public async Task Chunks_embedding_has_an_hnsw_cosine_index()
     {
         var methods = await Query(
