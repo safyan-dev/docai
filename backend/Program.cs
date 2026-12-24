@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Diagnostics;
 using DocAI.DependencyInjection;
 using DocAI.Documents;
 using DocAI.Llm;
+using DocAI.Memory;
 using DocAI.Monitoring;
 using DocAI.Orchestration;
 using DocAI.Rag;
@@ -77,6 +78,16 @@ app.MapPost("/api/docs", async (HttpRequest req, IDocumentIngestionService inges
     if (result.Error is not null) return Results.BadRequest(result.Error);
 
     return Results.Ok(new { id = result.Id, name = result.Name, chunks = result.ChunkCount });
+});
+
+app.MapGet("/api/sessions", (IChatSessionRepository sessions) => Results.Ok(sessions.List()));
+
+app.MapPost("/api/sessions", (IChatSessionRepository sessions) => Results.Ok(new { id = sessions.Create() }));
+
+app.MapGet("/api/sessions/{sessionId}", (string sessionId, IChatSessionRepository sessions) =>
+{
+    var detail = sessions.GetDetail(sessionId);
+    return detail is null ? Results.NotFound() : Results.Ok(detail);
 });
 
 app.MapGet("/api/sessions/{sessionId}/documents", (string sessionId, IDocumentRepository documents) =>

@@ -50,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IDocumentRepository>(sp => sp.GetRequiredService<IVectorStore>());
         services.AddSingleton<IVectorSearch>(sp => sp.GetRequiredService<IVectorStore>());
         services.AddSingleton<ISessionStore, DbConversationSessionStore>();
+        services.AddSingleton<IChatSessionRepository, DbChatSessionRepository>();
         services.AddSingleton<IPromptBuilder>(new GuardedPromptBuilder(new RagPromptBuilder()));
 
         services.AddTransient<IConversationCompactor, LlmConversationCompactor>();
