@@ -1,0 +1,50 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using DocAI.Search;
+
+namespace DocAI.Orchestration;
+
+public sealed class ReportPipeline(
+    IDocumentRepository documents,
+    IReportWorkerStage workers,
+    IReportVerifierStage verifier,
+    IReportWriterStage writer) : IReportPipeline
+{
+    public async IAsyncEnumerable<ReportEvent> RunAsync(
+        string sessionId,
+        string prompt,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(prompt);
+
+        var stopwatch = Stopwatch.StartNew();
+
+        yield return Stage(ReportStage.Orchestrate, complete: false);
+        var readyIds = documents.GetReadyDocumentIds(sessionId);
+        if (readyIds.Count == 0)
+        {
+            yield return new ReportErrorEvent("No ready documents in session");
+            yield break;
+        }
+
+        yield return Stage(ReportStage.Orchestrate, complete: true);
+
+        yield return Stage(ReportStage.Workers, complete: false);
+        var findings = await workers.RunWorkersAsync(sessionId, readyIds, prompt, cancellationToken).ConfigureAwait(false);
+        yield return Stage(ReportStage.Workers, complete: true);
+
+        yield return Stage(ReportStage.Verifier, complete: false);
+        var claims = await verifier.RunVerifierAsync(findings, cancellationToken).ConfigureAwait(false);
+        yield return Stage(ReportStage.Verifier, complete: true);
+
+        yield return Stage(ReportStage.Writer, complete: false);
+        var markdown = await writer.RunWriterAsync(prompt, claims, cancellationToken).ConfigureAwait(false);
+        yield return Stage(ReportStage.Writer, complete: true);
+
+        yield return new ReportDoneEvent(markdown);
+
+        ReportStageProgressEvent Stage(ReportStage stage, bool complete) =>
+            new(stage, complete, stopwatch.ElapsedMilliseconds);
+    }
+}
