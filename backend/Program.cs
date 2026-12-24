@@ -129,6 +129,47 @@ app.MapPost("/api/sessions/{sessionId}/documents", async (
     });
 });
 
+app.MapPost("/api/sessions/{sessionId}/report", async (
+    string sessionId,
+    ReportReq body,
+    HttpResponse res,
+    IReportPipeline pipeline,
+    CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(body.Message)) return Results.BadRequest("message is required");
+
+    res.ContentType = "text/event-stream";
+    try
+    {
+        await foreach (var reportEvent in pipeline.RunAsync(sessionId, body.Message, ct))
+        {
+            object payload = reportEvent switch
+            {
+                ReportStageProgressEvent stage => new
+                {
+                    type = "stage",
+                    stage = stage.Stage.ToString().ToLowerInvariant(),
+                    complete = stage.Complete,
+                    elapsedMs = stage.ElapsedMs,
+                },
+                ReportDoneEvent done => new { type = "done", markdown = done.Markdown },
+                ReportErrorEvent error => new { type = "error", message = error.Message },
+                _ => new { type = "error", message = "unknown report event" },
+            };
+            await res.WriteAsync($"data: {JsonSerializer.Serialize(payload, json)}\n\n", ct);
+            await res.Body.FlushAsync(ct);
+        }
+    }
+    catch (Exception exception)
+    {
+        await res.WriteAsync(
+            $"data: {JsonSerializer.Serialize(new { type = "error", message = exception.Message }, json)}\n\n",
+            ct);
+    }
+
+    return Results.Empty;
+});
+
 app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pipeline, IIntentClassifier classifier, CancellationToken ct) =>
 {
     if (classifier.Classify(body.Message) == ChatIntent.Report)
@@ -393,6 +434,8 @@ app.MapGet("/api/runs/{id}/deliverable/download", async (string id, IRunStore ru
 
 app.Run("http://localhost:5080");
 record ChatReq(string SessionId, string Message, string[]? DocumentIds = null);
+
+record ReportReq(string Message);
 record CreateTaskReq(string Task, string[]? DocumentIds = null);
 record ApprovePlanReq(string? ApprovedBy = null);
 
