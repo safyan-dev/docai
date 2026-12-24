@@ -1,4 +1,4 @@
-namespace DocAI.Orchestration;
+namespace DocAI.Memory;
 
 public sealed record SessionDeliverableRecord(
     string ReportId,

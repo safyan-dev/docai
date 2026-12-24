@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using DocAI.Data;
 
-namespace DocAI.Orchestration;
+namespace DocAI.Memory;
 
 public sealed class DbSessionDeliverableStore(IDbContextFactory<RagDbContext> dbFactory) : ISessionDeliverableStore
 {
