@@ -1,6 +1,6 @@
 # Spec: DocAI — V1
 
-**Status:** PROPOSED (Phase 1 — Specify complete; human approval required before Plan/Implement)  
+**Status:** APPROVED (2026-12-24 — Phase 1 specify complete; Phase 2–3 plan in `tasks/plan.md`)  
 **Capability map:** `spec/capability-map.md`  
 **Architecture narrative:** `docs/architecture.md`  
 **Confirmed intent:** `docs/intent.md`
@@ -244,17 +244,19 @@ public sealed class DocumentIngestionService(
 
 ## Open questions
 
-| ID | Question | Blocks |
-|---|---|---|
-| Q-01 | Exact supported file types at V1 launch: `.txt`/`.md` only, or also PDF/images with basic OCR? | `ingest` scope |
-| Q-02 | Intent router: rules-only vs small LLM classifier — and fallback when ambiguous? | `chat-ask` / `report-pipeline` |
-| Q-03 | Session list API shape (`GET /api/sessions`?) and cross-device sync expectations | `sessions-ui` |
-| Q-04 | Retire vs repurpose existing `/api/tasks` plan endpoints from legacy delegate mode? | migration path |
-| Q-05 | Per-session document subset for ask/report defaulting to “all ready” vs explicit scope chip | UX |
-| Q-06 | Show injection findings inline on upload vs rail-only indicator | trust UX |
+Resolved at approval (2026-12-24); see `tasks/plan.md` § Open questions — resolved for V1.
+
+| ID | Resolution (summary) |
+|---|---|
+| Q-01 | Pragmatic text extractors (txt/md/pdf/office via `DocumentTextExtractor`); no image OCR in V1 gate |
+| Q-02 | Rules-first intent router; ambiguous → quick ask |
+| Q-03 | `GET`/`POST /api/sessions`, `GET /api/sessions/{id}`; local-first, no cross-device sync promise |
+| Q-04 | Retire `/api/tasks` and plan approval endpoints from product surface |
+| Q-05 | Default scope: all **ready** session docs; subset chip deferred V1.1 |
+| Q-06 | Injection findings on document card; optional rail indicator |
 
 ---
 
 ## Approval gate (Phase 1)
 
-Human review requested on: module boundaries (`spec/capability-map.md`), workflows, success criteria, and open questions. **No implementation** until approved.
+**Approved 2026-12-24.** Implementation tasks: `tasks/todo.md`.
