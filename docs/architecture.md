@@ -89,17 +89,22 @@ POST ingest batch
 
 Same **fan-out / join** mental model as report workers, but without verifier/writer — ingest joins when all files are `ready` or `failed`.
 
-## Component placement (target mapping)
+## Component placement (module map)
 
-| Concern | Backend home (current or intended) |
+| Concern | Backend home |
 |---|---|
+| HTTP routes | `backend/Api/` (`MapDocAIApi`) |
+| EF entities + migrations | `backend/Data/` |
 | Upload + extract + chunk + embed | `backend/Documents/` |
-| Vector search + scope | `backend/Search/`, `backend/Rag/` |
-| Chat SSE | `backend/Rag/RagPipeline.cs`, `POST /api/chat` |
-| Report stages | `backend/Orchestration/` (fixed fan-out → verifier → writer pipeline) |
+| Vector search + session doc scope | `backend/Search/` |
+| Quick-ask chat SSE | `backend/Rag/`, `POST /api/chat` |
+| Report stages + deliverable markdown | `backend/Orchestration/` |
+| Session messages + saved reports | `backend/Memory/` |
 | Citation + injection | `backend/Guardrails/` |
-| Session messages | `backend/Memory/` |
-| Stream events for long report runs | `backend/Monitoring/` (SSE pattern reused) |
+| LLM HTTP clients | `backend/Llm/` |
+| Browser UI | `frontend/src/sessions-ui/` |
+
+Each folder has a short `CONTEXT.md` for agents; see root `AGENTS.md`.
 
 ## Data boundaries
 
