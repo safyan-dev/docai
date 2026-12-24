@@ -125,8 +125,14 @@ public sealed class InjectionDefenseTests
 
     // ---- Ingestion flags ---------------------------------------------------------------
 
-    static DocumentIngestionService CreateService() =>
-        new(new FakeEmbeddingClient(), new TokenChunker(), new SearchMemoryVectorStore());
+    static DocumentIngestionService CreateService()
+    {
+        var store = new SearchMemoryVectorStore();
+        var orchestrator = new IngestOrchestrator(
+            store,
+            new DocumentIngestWorker(new FakeEmbeddingClient(), new TokenChunker()));
+        return new DocumentIngestionService(orchestrator, new InjectionScanner());
+    }
 
     static IFormFile FormFileOf(string fileName, string content)
     {

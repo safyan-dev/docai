@@ -2,14 +2,19 @@ using System.Text;
 using Microsoft.AspNetCore.Http;
 using DocAI.Contracts;
 using DocAI.Documents;
+using DocAI.Guardrails;
 using DocAI.Search;
 
 namespace DocAI.UnitTests;
 
 public sealed class DocumentIngestionServiceTests
 {
-    static DocumentIngestionService CreateService(FakeEmbeddingClient embeddings) =>
-        new(embeddings, new TokenChunker(), new SearchMemoryVectorStore());
+    static DocumentIngestionService CreateService(FakeEmbeddingClient embeddings)
+    {
+        var store = new SearchMemoryVectorStore();
+        var orchestrator = new IngestOrchestrator(store, new DocumentIngestWorker(embeddings, new TokenChunker()));
+        return new DocumentIngestionService(orchestrator, new InjectionScanner());
+    }
 
     static IFormFile FormFileOf(string fileName, string content)
     {
@@ -66,7 +71,7 @@ public sealed class DocumentIngestionServiceTests
         var result = await service.IngestAsync(FormFileOf("paper.pdf", "binary-ish content"), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Equal("Only .txt and .md files are supported", result.Error);
-        Assert.Equal("", result.Id);
+        Assert.False(string.IsNullOrEmpty(result.Id));
     }
 
     [Fact]

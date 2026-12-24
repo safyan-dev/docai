@@ -6,7 +6,7 @@ using DocAI.Documents;
 
 namespace DocAI.Search;
 
-public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : IVectorStore
+public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : IVectorStore, ISessionDocumentIngestStore
 {
     public string Add(string sessionId, IEnumerable<Chunk> chunks)
     {
@@ -131,6 +131,93 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
                 new Chunk(row.DocumentId, row.DocumentName, row.ChunkIndex, row.Text, row.Embedding.ToArray()),
                 (float)(1 - row.Distance)))
             .ToList();
+    }
+
+    public string BeginIngest(string sessionId, string fileName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
+
+        using var db = dbFactory.CreateDbContext();
+        EnsureSession(db, sessionId);
+
+        var existing = db.Documents.FirstOrDefault(document =>
+            document.SessionId == sessionId && document.Name == fileName);
+        if (existing is null)
+        {
+            var count = db.Documents.Count(document => document.SessionId == sessionId);
+            if (count >= SessionDocumentLimits.MaxDocumentsPerSession)
+                throw new SessionDocumentCapExceededException(sessionId);
+        }
+
+        var now = DateTime.UtcNow;
+        if (existing is not null)
+        {
+            existing.Status = IngestStatus.Queued;
+            existing.ErrorMessage = null;
+            existing.StatusUpdatedAt = now;
+            db.Chunks.RemoveRange(db.Chunks.Where(chunk => chunk.DocumentId == existing.Id));
+            db.SaveChanges();
+            return existing.Id;
+        }
+
+        var id = Guid.NewGuid().ToString("N")[..8];
+        db.Documents.Add(new DocumentEntity
+        {
+            Id = id,
+            SessionId = sessionId,
+            Name = fileName,
+            Status = IngestStatus.Queued,
+            StatusUpdatedAt = now,
+            UploadedAt = now
+        });
+        db.SaveChanges();
+        return id;
+    }
+
+    public void MarkProcessing(string documentId)
+    {
+        using var db = dbFactory.CreateDbContext();
+        var document = db.Documents.Find(documentId) ?? throw new InvalidOperationException($"document {documentId} not found");
+        document.Status = IngestStatus.Processing;
+        document.StatusUpdatedAt = DateTime.UtcNow;
+        document.ErrorMessage = null;
+        db.SaveChanges();
+    }
+
+    public void CompleteIngest(string documentId, IEnumerable<Chunk> chunks)
+    {
+        var items = chunks.ToList();
+        using var db = dbFactory.CreateDbContext();
+        using var transaction = db.Database.BeginTransaction();
+        var document = db.Documents.Find(documentId) ?? throw new InvalidOperationException($"document {documentId} not found");
+        db.Chunks.RemoveRange(db.Chunks.Where(chunk => chunk.DocumentId == documentId));
+        db.Chunks.AddRange(items.Select(chunk => new ChunkEntity
+        {
+            DocumentId = documentId,
+            ChunkIndex = chunk.ChunkIndex,
+            Text = chunk.Text,
+            Embedding = new Vector(chunk.Vec)
+        }));
+        var now = DateTime.UtcNow;
+        document.Status = IngestStatus.Ready;
+        document.StatusUpdatedAt = now;
+        document.UploadedAt = now;
+        document.ErrorMessage = null;
+        db.SaveChanges();
+        transaction.Commit();
+    }
+
+    public void FailIngest(string documentId, string error)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        using var db = dbFactory.CreateDbContext();
+        var document = db.Documents.Find(documentId) ?? throw new InvalidOperationException($"document {documentId} not found");
+        document.Status = IngestStatus.Failed;
+        document.ErrorMessage = error;
+        document.StatusUpdatedAt = DateTime.UtcNow;
+        db.Chunks.RemoveRange(db.Chunks.Where(chunk => chunk.DocumentId == documentId));
+        db.SaveChanges();
     }
 
     IReadOnlyList<DocumentInfo> QueryDocuments(Func<RagDbContext, IQueryable<DocumentEntity>> query)

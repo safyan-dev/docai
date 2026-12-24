@@ -7,12 +7,14 @@ namespace DocAI.Contracts;
 /// In-memory <see cref="IVectorStore"/> fake mirroring EfVectorStore semantics:
 /// documents are keyed by session + name, capped per session, and Search ranks stored chunks.
 /// </summary>
-public sealed class SearchMemoryVectorStore : IVectorStore
+public sealed class SearchMemoryVectorStore : IVectorStore, ISessionDocumentIngestStore
 {
     sealed class StoredDocument(string sessionId, DocumentInfo info)
     {
         public string SessionId = sessionId;
         public DocumentInfo Info = info;
+        public IngestStatus Status = IngestStatus.Ready;
+        public string? Error;
         public List<Chunk> Chunks = [];
     }
 
@@ -71,6 +73,53 @@ public sealed class SearchMemoryVectorStore : IVectorStore
     }
 
     public void Remove(string docId) => documents.RemoveAll(doc => doc.Info.Id == docId);
+
+    public string BeginIngest(string sessionId, string fileName)
+    {
+        var existing = documents.Find(doc => doc.SessionId == sessionId && doc.Info.Name == fileName);
+        if (existing is null)
+        {
+            var count = documents.Count(doc => doc.SessionId == sessionId);
+            if (count >= SessionDocumentLimits.MaxDocumentsPerSession)
+                throw new SessionDocumentCapExceededException(sessionId);
+        }
+        else
+        {
+            documents.Remove(existing);
+        }
+
+        var id = Guid.NewGuid().ToString("N")[..8];
+        documents.Add(new StoredDocument(sessionId, new DocumentInfo(id, fileName, 0, DateTime.UtcNow))
+        {
+            Status = IngestStatus.Queued
+        });
+        return id;
+    }
+
+    public void MarkProcessing(string documentId)
+    {
+        var document = documents.First(doc => doc.Info.Id == documentId);
+        document.Status = IngestStatus.Processing;
+    }
+
+    public void CompleteIngest(string documentId, IEnumerable<Chunk> chunks)
+    {
+        var items = chunks.ToList();
+        var document = documents.First(doc => doc.Info.Id == documentId);
+        document.Chunks = items;
+        document.Info = document.Info with { Chunks = items.Count, UploadedAt = DateTime.UtcNow };
+        document.Status = IngestStatus.Ready;
+        document.Error = null;
+    }
+
+    public void FailIngest(string documentId, string error)
+    {
+        var document = documents.First(doc => doc.Info.Id == documentId);
+        document.Status = IngestStatus.Failed;
+        document.Error = error;
+        document.Chunks = [];
+        document.Info = document.Info with { Chunks = 0 };
+    }
 
     public IReadOnlyList<RetrievedChunk> Search(float[] query, int k = 4, IReadOnlyCollection<string>? documentIds = null)
     {
