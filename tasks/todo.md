@@ -95,6 +95,7 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 **Acceptance criteria:**
 
 - [ ] `POST /api/sessions/{sessionId}/documents` accepts multiple files
+- [ ] Allowed types per Q-01: text/markdown, PDF, DOCX, PPT/PPTX, XLS/XLSX, and similar office/document formats (no video); reject others with stable 400/`failed`
 - [ ] Unknown session returns 404 or auto-creates per sessions API decision (document in response)
 - [ ] Injection findings included in response payload when present
 
@@ -143,12 +144,13 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 
 ## Task 6: Ingest integration tests (parallel batch + failure)
 
-**Description:** Add integration coverage for concurrent ingest and explicit failure path (empty/unsupported file).
+**Description:** Add integration coverage for concurrent ingest, allowed office formats (at least one of docx/pptx/xlsx or pdf), and explicit failure path (empty/unsupported/video).
 
 **Acceptance criteria:**
 
 - [ ] Test asserts multiple docs reach `ready` in one session
-- [ ] Test asserts bad file yields `failed` without poisoning siblings
+- [ ] Test covers at least one Q-01 office format and plain text or markdown
+- [ ] Test asserts disallowed type (e.g. video) or unreadable file yields `failed` without poisoning siblings
 
 **Verification:**
 
@@ -619,18 +621,21 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 
 ## Task 23: Remove plan/delegate UI and state
 
-**Description:** Delete plan cards, delegate reducer slice, composer delegate gate, and `/api/tasks` client calls from frontend.
+**Description:** Delete all delegate/plan-approve UI and client state: plan cards, run-monitor cards tied to approval runs, delegate reducer slice, composer delegate gate, legacy hash redirects, and any `/api/tasks` / `/api/plans` client usage.
 
 **Acceptance criteria:**
 
-- [ ] No `PlanCard` or plan message types in render tree
-- [ ] No fetch to `/api/tasks`, `/api/plans/*` from frontend
-- [ ] Frontend tests/build green
+- [ ] Delete `PlanCard.jsx` and remove plan message types from render tree
+- [ ] Remove or repurpose `RunProgressCard.jsx` / run-monitor UI that only served approval-gated runs (delete if unused by V1 report progress)
+- [ ] No `delegate` slice or plan-card actions in `workspaceReducer.js` / `useWorkspace.js`
+- [ ] No fetch to `/api/tasks`, `/api/plans/*`, or approval-gated `/api/runs` from `frontend/src`
+- [ ] No “Delegate a task” / plan starter strings in UI
+- [ ] Frontend build green
 
 **Verification:**
 
 - [ ] `cd frontend && npm run build`
-- [ ] Grep frontend for `api/tasks` — zero hits
+- [ ] `rg -i 'api/tasks|api/plans|delegate|PlanCard|approve.*plan' frontend/src` — zero hits in product code
 
 **Dependencies:** Task 21
 
@@ -639,7 +644,10 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 - `frontend/src/state/workspaceReducer.js`
 - `frontend/src/state/useWorkspace.js`
 - `frontend/src/components/PlanCard.jsx` (delete)
+- `frontend/src/components/RunProgressCard.jsx` (delete or V1-only)
 - `frontend/src/components/Composer.jsx`
+- `frontend/src/components/ChatWorkspace.jsx`
+- `frontend/src/components/agentLabels.js` (delete if delegate-only)
 
 **Estimated scope:** Medium (4–5 files)
 
@@ -647,18 +655,18 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 
 ## Task 24: Remove plan/task HTTP endpoints
 
-**Description:** Remove `/api/tasks`, `/api/plans/{id}/submit|approve|discard`, and plan-gated run creation from `Program.cs`.
+**Description:** Unmap legacy delegate HTTP surface: `/api/tasks`, all `/api/plans/*`, and run endpoints that only exist for approval-gated plan runs (`POST /api/plans/{id}/runs`, run list/cancel/deliverable tied to obsolete run ids if superseded by session report API). **No stub routes or compatibility redirects.**
 
 **Acceptance criteria:**
 
-- [ ] Endpoints return 404 or are unmapped
-- [ ] Chat and report endpoints unaffected
-- [ ] Integration tests no longer call removed routes (prep for Task 26)
+- [ ] No mapped routes for `/api/tasks`, `/api/plans`, or approval-gated run creation in `Program.cs`
+- [ ] V1 endpoints (`/api/chat`, session ingest, report SSE, session deliverables) unchanged and covered by tests
+- [ ] OpenAPI/Swagger or README do not document removed routes
 
 **Verification:**
 
 - [ ] `dotnet build DocAI.slnx`
-- [ ] Grep `Program.cs` for `/api/tasks` — zero maps
+- [ ] `rg '/api/tasks|/api/plans' backend/Program.cs` — zero matches
 
 **Dependencies:** Task 16, Task 23
 
@@ -667,62 +675,126 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 - `backend/Program.cs`
 - `backend/DependencyInjection/ServiceCollectionExtensions.cs`
 
-**Estimated scope:** Small (2 files)
+**Estimated scope:** Small–Medium (2–3 files)
 
 ---
 
-## Task 25: Prune unused planner approval services
+## Task 25: Delete legacy planner/plan-store modules
 
-**Description:** Remove or internalize `Planner`, `PlanStateMachine`, `DbPlanStore` if unused; keep execution utilities still needed by report pipeline.
+**Description:** Remove planner approval stack and persistence: `Planner`, `PlanStateMachine`, `PlanSchema`, `IPlanStore`, `DbPlanStore`, `PlanEntity`, plan-related migrations or follow-up migration dropping `plans` tables if unused. **Delete source files; do not leave unused types for “later.”**
 
 **Acceptance criteria:**
 
-- [ ] No DI registration for legacy planner on startup
-- [ ] Dead code removed or marked internal to tests only per team preference
-- [ ] Build succeeds
+- [ ] No `IPlanner` / `IPlanStore` registration in DI
+- [ ] Plan entity removed from `RagDbContext` (with migration) or table unused and dropped
+- [ ] Solution builds with zero references to `PlanStatus`, `PlanDocument`, `PlanStateMachine` outside git history
 
 **Verification:**
 
 - [ ] `dotnet build DocAI.slnx`
-- [ ] `dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj`
+- [ ] `rg 'PlanStateMachine|IPlanStore|class Planner' backend` — zero hits
 
 **Dependencies:** Task 24
 
 **Files likely touched:**
 
-- `backend/Orchestration/Planner.cs`
-- `backend/Orchestration/PlanStateMachine.cs`
-- `backend/Orchestration/DbPlanStore.cs`
-- `backend/DependencyInjection/ServiceCollectionExtensions.cs`
+- `backend/Orchestration/Planner.cs` (delete)
+- `backend/Orchestration/PlanStateMachine.cs` (delete)
+- `backend/Orchestration/PlanSchema.cs` (delete)
+- `backend/Orchestration/DbPlanStore.cs` (delete)
+- `backend/data/PlanEntity.cs` (delete)
+- `backend/data/RagDbContext.cs`
+- `backend/Migrations/*`
 
-**Estimated scope:** Medium (4–5 files)
+**Estimated scope:** Medium (5–8 files — split migration if needed)
 
 ---
 
-## Task 26: Rewrite evals and legacy integration tests
+## Task 26: Remove legacy RunWorker / step-runner stack
 
-**Description:** Point `ScenarioRunner` and run/plan integration tests at ingest → ask → report flows; delete approval-gated scenarios.
+**Description:** Delete approval-run execution path (`RunWorker`, `StepRunner`, `RealStepExecutor`, plan-driven `RunQueue` wiring) when `ReportPipeline` owns long-running work. Remove run stores/entities only used by delegate mode, or narrow to what session report deliverables need.
 
 **Acceptance criteria:**
 
-- [ ] `dotnet run --project evals/DocAI.Evals -- --offline` exits 0
-- [ ] No test files require `POST /api/tasks` for V1 scenarios
-- [ ] CI-equivalent commands documented in SPEC still pass
+- [ ] No background service starts plan-scoped runs from removed APIs
+- [ ] `ReportPipeline` is the sole multi-stage orchestration entry for cross-doc reports
+- [ ] Delete unused files rather than leaving deprecated classes
+- [ ] Unit tests for deleted types removed or rewritten against `ReportPipeline`
+
+**Verification:**
+
+- [ ] `dotnet build DocAI.slnx`
+- [ ] `dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj`
+- [ ] `rg 'RunWorker|StepRunner|POST /api/tasks' backend tests` — zero hits
+
+**Dependencies:** Task 25, Task 16
+
+**Files likely touched:**
+
+- `backend/Orchestration/RunWorker.cs`
+- `backend/Orchestration/StepRunner.cs`
+- `backend/Orchestration/RealStepExecutor.cs`
+- `backend/Orchestration/RunQueue.cs`
+- `backend/DependencyInjection/ServiceCollectionExtensions.cs`
+- `tests/DocAI.UnitTests/RunLifecycleTests.cs` (delete or rewrite)
+
+**Estimated scope:** Large — split across commits; ≤5 files per slice
+
+---
+
+## Task 27: Rewrite evals and integration tests (V1-only)
+
+**Description:** Replace `ScenarioRunner` delegate flow with ingest → quick ask → report. **Delete** integration tests that only validate plan approval (`ParallelRunTests`, `SequentialRunTests`, `RetryRunTests`, `CancelBoundaryRunTests`, `RunPersistenceTests`, `TokenRollupRunTests`, etc.) unless rewritten for V1.
+
+**Acceptance criteria:**
+
+- [ ] `dotnet run --project evals/DocAI.Evals -- --offline` exits 0 with V1 scenarios only
+- [ ] No test or eval source references `POST /api/tasks`, `/api/plans/`, or plan approve
+- [ ] CI-equivalent commands in SPEC still pass
 
 **Verification:**
 
 - [ ] `dotnet test tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj`
 - [ ] `dotnet run --project evals/DocAI.Evals -- --offline`
+- [ ] `rg '/api/tasks|/api/plans' tests evals` — zero hits
 
-**Dependencies:** Task 24, Task 25
+**Dependencies:** Task 26
 
 **Files likely touched:**
 
 - `evals/DocAI.Evals/ScenarioRunner.cs`
-- `tests/DocAI.IntegrationTests/ParallelRunTests.cs` (rewrite or remove)
-- `tests/DocAI.IntegrationTests/SequentialRunTests.cs`
+- `evals/DocAI.Evals/README.md`
+- `tests/DocAI.IntegrationTests/*RunTests.cs` (delete or rewrite)
+- `tests/DocAI.UnitTests/CancelBoundaryTests.cs` (delete or rewrite)
 
-**Estimated scope:** Large — split if needed; target ≤5 files per PR slice
+**Estimated scope:** Large — multiple PR slices
+
+---
+
+## Task 28: Final legacy purge gate
+
+**Description:** Repo-wide verification that no delegate/plan-approve artifacts remain in product code. Remove straggling dead CSS, comments advertising delegate mode, and unused exports.
+
+**Acceptance criteria:**
+
+- [ ] `rg -i 'delegate mode|plan card|awaiting_approval|/api/tasks|PlanAgent' backend frontend evals` — no matches in non-historical docs (spec may mention as out-of-scope)
+- [ ] No compatibility shims (proxy endpoints, feature flags defaulting to old behavior)
+- [ ] `tasks/plan.md` open questions remain USER-CONFIRMED 2026-12-24
+
+**Verification:**
+
+- [ ] Full CI suite: `dotnet build DocAI.slnx`, both test projects, `cd frontend && npm run build`, offline eval
+- [ ] Manual grep gate recorded in PR description or commit message
+
+**Dependencies:** Task 27
+
+**Files likely touched:**
+
+- Residual files flagged by grep (open-ended)
+- `frontend/src/styles.css` (plan/delegate styles)
+- `README.md` / `evals/DocAI.Evals/README.md` (remove delegate instructions)
+
+**Estimated scope:** Small–Medium (variable)
 
 ---
 
@@ -730,4 +802,4 @@ Ordered checklist. Details and phases: `tasks/plan.md`.
 
 - [ ] SPEC success criteria 1–6 met
 - [ ] All CI commands green
-- [ ] No plan-approval product surface remains
+- [ ] Task 28 grep gate pass — no plan-approval or delegate product surface remains

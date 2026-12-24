@@ -7,7 +7,7 @@
 
 ## Overview
 
-Deliver V1 as four build slices: **ingest** → **chat-ask** and **report-pipeline** (parallel after ingest) → **sessions-ui**, plus explicit retirement of legacy delegate/plan-approval UX and `/api/tasks` plan endpoints. The repo already has synchronous single-file upload, a working RAG chat SSE path, citation verifier primitives, and a legacy planner/run approval stack that conflicts with the spec.
+Deliver V1 as four build slices: **ingest** → **chat-ask** and **report-pipeline** (parallel after ingest) → **sessions-ui**, then **strip all legacy delegate/plan-approve code** (UI, APIs, modules, tests, evals) that does not match V1 intent. The repo already has synchronous single-file upload, a working RAG chat SSE path, citation verifier primitives, and a legacy planner/run approval stack to remove—not shim.
 
 ## Architecture decisions
 
@@ -15,7 +15,8 @@ Deliver V1 as four build slices: **ingest** → **chat-ask** and **report-pipeli
 - **Reuse, don’t resurrect** — Report pipeline reuses tools (`SearchDocsTool`, `ReadDocChunkTool`), `CitationVerifier`, deliverable storage, and SSE event patterns from legacy runs; it does **not** expose LLM-authored plans or approval gates.
 - **Session as scope boundary** — Documents, messages, and deliverables are keyed to `sessionId`; retrieval and workers never scan global doc lists.
 - **Intent routing** — Rules-first classifier (report vs quick ask); ambiguous utterances default to quick ask for demo latency.
-- **Legacy retirement** — Remove product-facing plan cards, delegate composer prompts, and `/api/tasks` + `/api/plans/*` approval flow; rewrite evals and integration tests to use fixed ask/report paths.
+- **Legacy retirement (hard delete)** — No compatibility shims unless the spec explicitly requires them. Remove plan/approve/delegate mode end-to-end: UI components and state, `/api/tasks` and plan-gated run flows, unused orchestration types (`Planner`, `PlanStateMachine`, plan stores/entities), run-monitor chrome tied to approval runs, and tests/evals that only exercised the old path. Keep only primitives V1 reuses (tools, `CitationVerifier`, deliverable storage, SSE patterns).
+- **Allowed ingest types (Q-01)** — Plain text and markdown (`.txt`, `.md`, …), PDF, Word (`.doc`, `.docx`), PowerPoint (`.ppt`, `.pptx`), Excel (`.xls`, `.xlsx`), and similar office/document formats via `DocumentTextExtractor`; **no video** (and no standalone image OCR as a product guarantee). Unsupported or unreadable files → `failed` with a clear message.
 
 ## Dependency graph
 
@@ -33,7 +34,7 @@ chat-ask          report-pipeline            │
         sessions-ui (integrate + polish)      │
              │                               │
              ▼                               │
-   legacy plan UI + /api/tasks retirement ◄──┘
+   legacy purge (UI + APIs + modules + tests) ◄──┘
 ```
 
 ## Task list (index)
@@ -75,7 +76,7 @@ chat-ask          report-pipeline            │
 
 ### Checkpoint: Both request paths
 
-- [ ] Offline eval structural gate still passes or scenarios updated in Task 20
+- [ ] Offline eval structural gate still passes or scenarios updated in Task 26
 - [ ] Manual: one quick ask + one cross-doc report in same session without plan UI
 
 ### Phase D — `sessions-ui` (Tasks 17–22)
@@ -92,17 +93,19 @@ chat-ask          report-pipeline            │
 - [ ] Success criteria 1–5 from SPEC (demo script, parallelism, ask, report, persistence)
 - [ ] `cd frontend && npm run build` clean
 
-### Phase E — Legacy retirement (Tasks 23–26)
+### Phase E — Legacy retirement (Tasks 23–28)
 
-- [ ] Task 23: Remove plan/delegate UI and reducer slice
-- [ ] Task 24: Remove `/api/tasks` and plan approval endpoints
-- [ ] Task 25: Prune unused planner/run approval services (keep reused execution pieces)
-- [ ] Task 26: Rewrite eval scenarios and legacy integration tests
+- [ ] Task 23: Remove plan/delegate UI, run-monitor chrome, and client state
+- [ ] Task 24: Remove `/api/tasks`, `/api/plans/*`, and approval-gated run HTTP surface
+- [ ] Task 25: Delete legacy planner/plan-store modules and EF plan artifacts
+- [ ] Task 26: Remove or repurpose legacy `RunWorker` / step-runner stack not used by `ReportPipeline`
+- [ ] Task 27: Rewrite evals and integration tests for V1-only flows (delete plan-gated tests)
+- [ ] Task 28: Final legacy purge gate (repo grep + delete dead files; no shims)
 
 ### Checkpoint: Complete
 
 - [ ] CI: `dotnet build DocAI.slnx`, both test projects, frontend build, `dotnet run --project evals/DocAI.Evals -- --offline`
-- [ ] No references to plan approval in product UI or public API surface
+- [ ] Zero product references to plan approval, delegate mode, or `/api/tasks` (see Task 28 grep gate)
 
 ## Parallelization
 
@@ -110,26 +113,26 @@ chat-ask          report-pipeline            │
 |------|-------------|--------|
 | Tasks 7–10 vs 11–16 | **Yes** (after Task 2) | Share ingest status API contract only; agree intent enum and session scope in Task 7 docstring/tests |
 | Task 17 vs backend paths | **Partial** | Sessions API can start once message persistence contract known (Task 9 touches memory) |
-| Tasks 23–26 | **Sequential** | After report path + UI replacements exist (Tasks 14–21) |
+| Tasks 23–28 | **Sequential** | After report path + UI replacements exist (Tasks 14–21); Task 28 last |
 | Frontend Tasks 18–22 | **Some parallel** | 18+19 after Task 5; 20 after Task 10; 21 after Task 14 |
 
 ## Risks and mitigations
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| Legacy run/plan code tightly coupled to tests | High | Task 26 dedicated; port scenarios incrementally; keep fakes in `DocAI.Contracts` |
+| Legacy run/plan code tightly coupled to tests | High | Tasks 27–28; delete obsolete tests rather than maintaining dual paths |
 | Session-scoped retrieval breaks existing global `/api/docs` assumptions | Med | Task 2 explicit API deprecation path; integration tests first |
 | Parallel ingest race on five-doc cap | Med | Transactional cap check in Task 2; orchestrator joins in Task 3 |
 | Report pipeline latency hurts demo | Med | Cap worker scope to session docs; stream stage events early (Task 14) |
 | WIP uncommitted UI/backend drift on branch | Med | Implement tasks against SPEC contracts; rebase plan-only commit as needed |
 
-## Open questions — resolved for V1 (2026-12-24 approval)
+## Open questions — USER-CONFIRMED 2026-12-24
 
-| ID | Decision |
-|----|----------|
-| Q-01 | **Supported types:** `.txt`, `.md`, `.pdf`, and pragmatic office/HTML via existing `DocumentTextExtractor`; no image OCR in V1 gate. Unsupported types return clear `failed` with message. |
-| Q-02 | **Router:** Rules-first (`IIntentClassifier`); keywords for report/analyze/compare; default **quick ask** when ambiguous. LLM label optional behind interface, not required for V1 CI. |
-| Q-03 | **Sessions API:** `GET /api/sessions`, `POST /api/sessions`, `GET /api/sessions/{id}` returning message history + document ids/status. Local-first single deployment; no cross-device sync promise beyond shared DB. |
-| Q-04 | **Legacy `/api/tasks`:** **Retire** from product API and UI; remove plan submit/approve/run endpoints once report pipeline replaces behavior. Reuse SSE/deliverable patterns, not plan documents. |
-| Q-05 | **Scope:** Default to all **ready** documents in the session; per-doc subset selection deferred to V1.1 (no scope chip in V1). |
-| Q-06 | **Injection UX:** Show findings on the document row/card when ingest completes; optional compact indicator in left rail. |
+| ID | Status | Decision |
+|----|--------|----------|
+| Q-01 | USER-CONFIRMED | **Allowed ingest:** plain text and markdown; PDF; DOCX; PPT/PPTX; XLS/XLSX; and similar office/document formats (HTML/RTF/legacy office as extractors support). **No video.** Unsupported types → `failed` with clear error. |
+| Q-02 | USER-CONFIRMED | **Router:** Rules-first (`IIntentClassifier`); keywords for report/analyze/compare; default **quick ask** when ambiguous. LLM label optional behind interface, not required for V1 CI. |
+| Q-03 | USER-CONFIRMED | **Sessions API:** `GET /api/sessions`, `POST /api/sessions`, `GET /api/sessions/{id}` with messages + document ids/status. Local-first; no cross-device sync promise beyond shared DB. |
+| Q-04 | USER-CONFIRMED | **Legacy `/api/tasks`:** Remove plan submit/approve/run product surface entirely once report path ships; **no compatibility shims.** Reuse SSE/deliverable patterns only where V1 needs them. |
+| Q-05 | USER-CONFIRMED | **Scope:** Default to all **ready** session documents; per-doc subset chip deferred to V1.1. |
+| Q-06 | USER-CONFIRMED | **Injection UX:** Findings on document card when ingest completes; optional compact indicator in left rail. |
