@@ -33,7 +33,7 @@ public sealed class ReportWriterStage(IChatClient chatClient) : IReportWriterSta
             "\n\n",
             claims.Select((claim, index) => $"Finding [{index + 1}]: {claim.ClaimText}"));
 
-        var stepOutputs = new[] { new StepOutput("report-workers", PlanAgent.Analyzer, draft) };
+        var stepOutputs = new[] { new StepOutput("report-findings", "analyzer", draft) };
         var content = await DeliverableBuilder.BuildAsync(
             prompt,
             "Session report",

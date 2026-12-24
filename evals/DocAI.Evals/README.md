@@ -75,7 +75,7 @@ dotnet run --project evals/DocAI.Evals -- --scenarios --live               # rea
 Scenario definitions live in `evals/scenarios/scenarios.json` (documents are inline `.md`
 content in the scenario file; canned offline replies use the `{docIds}` and
 `{{src:docname.md}}` templates the runner substitutes with the uploaded ids and
-`ReportConsolidator`'s source numbering). The pass snapshot is stored in
+`DeliverableBuilder`'s source numbering). The pass snapshot is stored in
 `evals/scenarios-baseline.json` (`--write-baseline`); a scenario that passed at baseline and
 fails now is a regression → exit 1. Every scenario must also pass outright — the baseline
 never blesses a failing run.

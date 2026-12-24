@@ -6,7 +6,7 @@ namespace DocAI.Orchestration;
 public sealed class ReportDocumentWorker(IEmbeddingClient embeddings, IVectorStore store, int maxConcurrency = 3)
     : IReportWorkerStage
 {
-    public async Task<IReadOnlyList<ReportDocumentFinding>> RunWorkersAsync(
+    public async Task<IReadOnlyList<ReportDocumentFinding>> CollectDocumentFindingsAsync(
         string sessionId,
         IReadOnlyList<string> documentIds,
         string prompt,

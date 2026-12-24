@@ -303,8 +303,8 @@ public static class ScenarioRunner
     }
 
     /// <summary>
-    /// Reproduces ReportConsolidator.CollectSources' numbering: sources run across the
-    /// plan's documents in declared order, chunk indexes ascending within each document.
+    /// Reproduces deliverable source numbering: sources run across the scenario's
+    /// documents in declared order, chunk indexes ascending within each document.
     /// The canned replies reference documents through {{src:NAME}} placeholders, which the
     /// substitution expands to that document's source numbers.
     /// </summary>

@@ -31,7 +31,7 @@ public sealed class ReportPipeline(
         yield return Stage(ReportStage.Orchestrate, complete: true);
 
         yield return Stage(ReportStage.Workers, complete: false);
-        var findings = await workers.RunWorkersAsync(sessionId, readyIds, prompt, cancellationToken).ConfigureAwait(false);
+        var findings = await workers.CollectDocumentFindingsAsync(sessionId, readyIds, prompt, cancellationToken).ConfigureAwait(false);
         yield return Stage(ReportStage.Workers, complete: true);
 
         yield return Stage(ReportStage.Verifier, complete: false);

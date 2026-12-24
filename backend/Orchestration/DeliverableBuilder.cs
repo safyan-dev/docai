@@ -6,7 +6,7 @@ using DocAI.Llm;
 namespace DocAI.Orchestration;
 
 /// <summary>One completed step's output, as fed to the consolidation prompt.</summary>
-public sealed record StepOutput(string StepId, PlanAgent Agent, string Output);
+public sealed record StepOutput(string StepId, string Role, string Output);
 
 /// <summary>A source offered to the report LLM as citation [n], carrying the chunk index for references.</summary>
 public sealed record SourceRef(int Number, string DocId, string DocName, int ChunkIndex, string Text)
@@ -109,7 +109,7 @@ public static class DeliverableBuilder
         builder.AppendLine();
         builder.AppendLine("STEP OUTPUTS:");
         foreach (var output in stepOutputs)
-            builder.AppendLine($"- [{output.StepId} / {output.Agent}]: {output.Output}");
+            builder.AppendLine($"- [{output.StepId} / {output.Role}]: {output.Output}");
         builder.AppendLine();
         builder.AppendLine("SOURCES:");
         foreach (var source in sources)

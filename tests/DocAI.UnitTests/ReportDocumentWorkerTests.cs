@@ -19,13 +19,13 @@ public sealed class ReportDocumentWorkerTests
     }
 
     [Fact]
-    public async Task RunWorkersAsync_returns_one_finding_per_document_with_chunk_refs()
+    public async Task CollectDocumentFindingsAsync_returns_one_finding_per_document_with_chunk_refs()
     {
         var embeddings = new FakeEmbeddingClient { DefaultVector = [1f, 0f] };
         var store = SeedStore();
         var worker = new ReportDocumentWorker(embeddings, store);
 
-        var findings = await worker.RunWorkersAsync(SessionId, ["d1", "d2"], "synthesize key facts");
+        var findings = await worker.CollectDocumentFindingsAsync(SessionId, ["d1", "d2"], "synthesize key facts");
 
         Assert.Equal(2, findings.Count);
         Assert.Contains(findings, finding => finding.DocumentId == "d1" && finding.ChunkIndex == 0);

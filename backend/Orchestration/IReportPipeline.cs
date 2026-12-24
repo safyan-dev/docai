@@ -10,7 +10,7 @@ public interface IReportPipeline
 
 public interface IReportWorkerStage
 {
-    Task<IReadOnlyList<ReportDocumentFinding>> RunWorkersAsync(
+    Task<IReadOnlyList<ReportDocumentFinding>> CollectDocumentFindingsAsync(
         string sessionId,
         IReadOnlyList<string> documentIds,
         string prompt,

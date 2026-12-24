@@ -62,7 +62,7 @@ public sealed class ReportPipelineTests
 
     sealed class PassThroughReportStages : IReportWorkerStage, IReportVerifierStage, IReportWriterStage
     {
-        public Task<IReadOnlyList<ReportDocumentFinding>> RunWorkersAsync(
+        public Task<IReadOnlyList<ReportDocumentFinding>> CollectDocumentFindingsAsync(
             string sessionId,
             IReadOnlyList<string> documentIds,
             string prompt,
