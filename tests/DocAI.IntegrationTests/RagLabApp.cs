@@ -63,7 +63,6 @@ public sealed class DocAIApp : IAsyncLifetime
     public MutableChatClient Chat { get; } = new();
     public FakeEmbeddingClient FakeEmbeddings { get; } = new() { DefaultVector = [1f, 0f, 0f] };
     public RecordingEmbeddingClient Embeddings { get; private set; } = null!;
-    public MutableStepExecutor StepExecutor { get; } = new();
     public HttpClient Client { get; private set; } = null!;
 
     public IServiceProvider Services => factory.Services;
@@ -84,7 +83,6 @@ public sealed class DocAIApp : IAsyncLifetime
                 {
                     services.AddSingleton<IChatClient>(Chat);
                     services.AddSingleton<IEmbeddingClient>(Embeddings);
-                    services.AddSingleton<IStepExecutor>(StepExecutor);
                 });
             });
         Client = factory.CreateClient();
@@ -98,13 +96,10 @@ public sealed class DocAIApp : IAsyncLifetime
         var dbFactory = Services.GetRequiredService<IDbContextFactory<RagDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
         await db.Database.ExecuteSqlRawAsync(
-            "TRUNCATE documents, chunks, chat_sessions, chat_messages, plans, runs, agent_executions, deliverables CASCADE");
+            "TRUNCATE documents, chunks, chat_sessions, chat_messages, deliverables CASCADE");
         FakeEmbeddings.Vectors.Clear();
         Embeddings.BatchSizes.Clear();
         Chat.Inner = new FakeChatClient();
-        // KI-01b: without this, a token-less executor swapped in by an earlier test
-        // class leaks into later classes (intermittent promptTokens = 0 failures).
-        StepExecutor.Inner = new NoOpStepExecutor();
     }
 
     public async Task DisposeAsync()
@@ -114,11 +109,3 @@ public sealed class DocAIApp : IAsyncLifetime
     }
 }
 
-/// <summary>Swappable step executor: tests assign <see cref="Inner"/> per scenario; defaults to the canned NoOp.</summary>
-public sealed class MutableStepExecutor : IStepExecutor
-{
-    public IStepExecutor Inner { get; set; } = new NoOpStepExecutor();
-
-    public Task<StepExecutionResult> ExecuteAsync(PlanStep step, AgentExecutionRecord execution, StepFailureContext? priorFailure = null, CancellationToken cancellationToken = default)
-        => Inner.ExecuteAsync(step, execution, priorFailure, cancellationToken);
-}

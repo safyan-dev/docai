@@ -1,10 +1,9 @@
 namespace DocAI.Data;
 
-/// <summary>Persisted markdown deliverable for a legacy run and/or a session report.</summary>
+/// <summary>Persisted markdown deliverable for a session report.</summary>
 public sealed class DeliverableEntity
 {
     public long Id { get; set; }
-    public string? RunId { get; set; }
     public string? ReportId { get; set; }
     public string? SessionId { get; set; }
     public string? MessageId { get; set; }

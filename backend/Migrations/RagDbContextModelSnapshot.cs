@@ -24,71 +24,6 @@ namespace DocAI.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "vector");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("DocAI.Data.AgentExecutionEntity", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("Agent")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("agent");
-
-                    b.Property<int>("Attempt")
-                        .HasColumnType("integer")
-                        .HasColumnName("attempt");
-
-                    b.Property<int>("CompletionTokens")
-                        .HasColumnType("integer")
-                        .HasColumnName("completion_tokens");
-
-                    b.Property<DateTimeOffset?>("FinishedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("finished_at");
-
-                    b.Property<string>("Instruction")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("instruction");
-
-                    b.Property<string>("Output")
-                        .HasColumnType("text")
-                        .HasColumnName("output");
-
-                    b.Property<int>("PromptTokens")
-                        .HasColumnType("integer")
-                        .HasColumnName("prompt_tokens");
-
-                    b.Property<string>("RunId")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("run_id");
-
-                    b.Property<DateTimeOffset?>("StartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("started_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("status");
-
-                    b.Property<string>("StepId")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("step_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RunId");
-
-                    b.ToTable("agent_executions", (string)null);
-                });
-
             modelBuilder.Entity("DocAI.Data.ChatMessageEntity", b =>
                 {
                     b.Property<long>("Id")
@@ -227,10 +162,6 @@ namespace DocAI.Migrations
                         .HasColumnType("text")
                         .HasColumnName("report_id");
 
-                    b.Property<string>("RunId")
-                        .HasColumnType("text")
-                        .HasColumnName("run_id");
-
                     b.Property<string>("SessionId")
                         .HasColumnType("text")
                         .HasColumnName("session_id");
@@ -245,10 +176,6 @@ namespace DocAI.Migrations
                     b.HasIndex("ReportId")
                         .IsUnique()
                         .HasFilter("report_id IS NOT NULL");
-
-                    b.HasIndex("RunId")
-                        .IsUnique()
-                        .HasFilter("run_id IS NOT NULL");
 
                     b.HasIndex("SessionId", "MessageId", "CreatedAt");
 
@@ -299,99 +226,6 @@ namespace DocAI.Migrations
                     b.ToTable("documents", (string)null);
                 });
 
-            modelBuilder.Entity("DocAI.Data.PlanEntity", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("text")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset?>("ApprovedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("approved_at");
-
-                    b.Property<string>("ApprovedBy")
-                        .HasColumnType("text")
-                        .HasColumnName("approved_by");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("PlanJson")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("plan_json");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("status");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("plans", (string)null);
-                });
-
-            modelBuilder.Entity("DocAI.Data.RunEntity", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("text")
-                        .HasColumnName("id");
-
-                    b.Property<int>("CompletionTokens")
-                        .HasColumnType("integer")
-                        .HasColumnName("completion_tokens");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Error")
-                        .HasColumnType("text")
-                        .HasColumnName("error");
-
-                    b.Property<DateTimeOffset?>("FinishedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("finished_at");
-
-                    b.Property<string>("PlanId")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("plan_id");
-
-                    b.Property<int>("PromptTokens")
-                        .HasColumnType("integer")
-                        .HasColumnName("prompt_tokens");
-
-                    b.Property<DateTimeOffset?>("StartedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("started_at");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("status");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PlanId");
-
-                    b.HasIndex("Status");
-
-                    b.ToTable("runs", (string)null);
-                });
-
-            modelBuilder.Entity("DocAI.Data.AgentExecutionEntity", b =>
-                {
-                    b.HasOne("DocAI.Data.RunEntity", "Run")
-                        .WithMany("Executions")
-                        .HasForeignKey("RunId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Run");
-                });
-
             modelBuilder.Entity("DocAI.Data.ChatMessageEntity", b =>
                 {
                     b.HasOne("DocAI.Data.ChatSessionEntity", "Session")
@@ -425,17 +259,6 @@ namespace DocAI.Migrations
                     b.Navigation("Session");
                 });
 
-            modelBuilder.Entity("DocAI.Data.RunEntity", b =>
-                {
-                    b.HasOne("DocAI.Data.PlanEntity", "Plan")
-                        .WithMany("Runs")
-                        .HasForeignKey("PlanId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Plan");
-                });
-
             modelBuilder.Entity("DocAI.Data.ChatSessionEntity", b =>
                 {
                     b.Navigation("Documents");
@@ -446,16 +269,6 @@ namespace DocAI.Migrations
             modelBuilder.Entity("DocAI.Data.DocumentEntity", b =>
                 {
                     b.Navigation("Chunks");
-                });
-
-            modelBuilder.Entity("DocAI.Data.PlanEntity", b =>
-                {
-                    b.Navigation("Runs");
-                });
-
-            modelBuilder.Entity("DocAI.Data.RunEntity", b =>
-                {
-                    b.Navigation("Executions");
                 });
 #pragma warning restore 612, 618
         }

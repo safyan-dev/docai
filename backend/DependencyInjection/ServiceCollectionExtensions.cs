@@ -29,9 +29,6 @@ public static class ServiceCollectionExtensions
 
         services.AddDbContextFactory<RagDbContext>(options =>
             options.UseNpgsql(postgresConnection, npgsql => npgsql.UseVector())
-                // The vector column size follows Llm:EmbeddingDimensions at runtime, so the
-                // model legitimately differs from the migrations snapshot whenever the
-                // configured value is not the snapshot's 768 default.
                 .ConfigureWarnings(warnings =>
                     warnings.Ignore(RelationalEventId.PendingModelChangesWarning)));
         services.AddHostedService<DatabaseInitializer>();
@@ -62,8 +59,6 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IRetriever, DocumentRetriever>();
         services.AddTransient<IRagPipeline, RagPipeline>();
 
-        // T-15: read-only tool catalog. Every ITool registered in DI is auto-registered
-        // into the singleton IToolRegistry.
         services.AddSingleton<ITool, SearchDocsTool>();
         services.AddSingleton<ITool, ReadDocChunkTool>();
         services.AddSingleton<ITool, SummarizeTool>();
@@ -72,27 +67,7 @@ public static class ServiceCollectionExtensions
             sp.GetService<ILogger<ToolRegistry>>()));
         services.AddSingleton<EventHub>();
 
-        // T-11: NL-task planner. The plan store moved to Postgres in T-13;
-        // InMemoryPlanStore remains available to unit tests.
-        services.AddSingleton<IPlanner, Planner>();
-
-        // T-13: run persistence and the background worker. Registered after
-        // DatabaseInitializer so migrations are applied before the worker starts.
-        services.AddSingleton<IPlanStore, DbPlanStore>();
-        services.AddSingleton<IRunStore, DbRunStore>();
-        services.AddSingleton<IStepExecutor, RealStepExecutor>();
-        services.AddSingleton<RunQueue>();
-        // T-19: per-run abort signal wired from POST /api/runs/{id}/cancel to the worker.
-        services.AddSingleton<RunCancellationRegistry>();
-        services.AddHostedService<RunWorker>();
-
-        // T-20: deliverable consolidation of completed runs.
-        services.AddSingleton<IDeliverableStore, DbDeliverableStore>();
         services.AddSingleton<ISessionDeliverableStore, DbSessionDeliverableStore>();
-        services.AddSingleton<IConsolidator, ReportConsolidator>();
-
-        // T-23: token -> estimated USD cost from the configured price table (estimate only).
-        services.AddSingleton<IRunCostEstimator, RunCostEstimator>();
 
         return services;
     }
