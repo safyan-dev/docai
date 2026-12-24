@@ -1,6 +1,6 @@
 # T-33 — nightly evaluation lane. Scheduled off-peak (20:07 UTC) plus manual dispatch.
 # This is the ONLY lane that calls a real LLM (Gemini) — the per-commit CI workflow
-# (ci.yml) never does, per docs/project-constitution.md §3. All eval gates here are
+# (ci.yml) never does, per CONSTRAINTS.md. All eval gates here are
 # hard gates: a non-zero exit fails the run. Red-team prompt-injection compliance
 # must be zero-violation before MVP exit (constitution §5).
 #

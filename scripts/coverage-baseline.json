@@ -1,0 +1,7 @@
+{
+  "recorded": "2026-12-24",
+  "tolerance": 0.005,
+  "scope": "dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj with coverlet cobertura",
+  "solution": { "line": 0.3694, "branch": 0.48 },
+  "DocAI": { "line": 0.4687, "branch": 0.5525 }
+}

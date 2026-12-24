@@ -1,7 +1,7 @@
 # T-33 — per-commit CI. Runs on every push to and PR against main.
-# Contract (docs/project-constitution.md §3, FR-08.6): this lane NEVER calls a real
-# LLM API — no Gemini key is referenced anywhere here. LLM-dependent evaluation
-# lives in the separate nightly lane (.github/workflows/nightly.yml).
+# Contract (CONSTRAINTS.md + FR-08.6): this lane NEVER calls a real LLM API — no
+# Gemini key is referenced anywhere here. LLM-dependent evaluation lives in the
+# separate nightly lane (.github/workflows/nightly.yml).
 name: ci
 
 on:
@@ -42,8 +42,27 @@ jobs:
       - name: Build solution
         run: dotnet build DocAI.slnx
 
-      - name: Unit tests
-        run: dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj --no-build
+      - name: Unit tests and coverage ratchet
+        run: |
+          dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj --no-build \
+            --collect:"XPlat Code Coverage" --results-directory coverage-ci
+          node scripts/coverage-ratchet.mjs coverage-ci
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz" | tar -xz -C /tmp
+          sudo install -m 0755 /tmp/gitleaks /usr/local/bin/gitleaks
+
+      - name: Secrets scan
+        run: gitleaks dir . --redact --no-banner --config .gitleaks.toml
+
+      - name: Install osv-scanner
+        run: |
+          curl -sSfL "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64" -o /tmp/osv-scanner
+          sudo install -m 0755 /tmp/osv-scanner /usr/local/bin/osv-scanner
+
+      - name: Dependency security
+        run: ./scripts/check-security.sh
 
       # Docker is preinstalled on ubuntu-latest runners; the integration suite's
       # Testcontainers Postgres (pgvector) works there as-is.

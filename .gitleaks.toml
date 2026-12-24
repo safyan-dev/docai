@@ -1,0 +1,8 @@
+title = "DocAI gitleaks config"
+
+[allowlist]
+description = "Build outputs and dependency trees are not source"
+paths = [
+  '''(?:^|/)(?:node_modules|coverage(?:-[^/]+)?|eval-reports)(?:/|$)''',
+  '''(?:^|/)[^/]+/(?:[Bb]in|[Oo]bj)(?:/|$)''',
+]

@@ -51,7 +51,11 @@ target/
 .output/
 .svelte-kit/
 coverage/
+coverage-ci/
+coverage-task/
+coverage-unit/
 htmlcov/
+osv-results.json
 *.tsbuildinfo
 
 # .NET build and test output

@@ -3,7 +3,7 @@
 Golden-set evaluation over the RAG path (`POST /api/chat` SSE → trace/token/done events,
 `DocumentRetriever`, `RagPromptBuilder`) with the example FAQ document (`sample-faq.md` at the
 repo root). This is the **manual/nightly lane**: it never runs inside unit/integration test
-suites, per `docs/project-constitution.md` §3 ("never call real LLM APIs in CI tests").
+suites, per `CONSTRAINTS.md` ("per-commit CI never calls real LLM APIs").
 
 ## Quick start
 

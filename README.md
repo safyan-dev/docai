@@ -38,7 +38,13 @@ cd frontend && npm ci && npm run dev
 
 ## Test and build
 
+Quality bar: [CONSTRAINTS.md](CONSTRAINTS.md). Agents: [AGENTS.md](AGENTS.md).
+
 ```bash
+./scripts/check-fast.sh          # build + unit tests + secrets (~90s)
+./scripts/check-task.sh          # check-fast + coverage ratchet
+./scripts/check-security.sh      # dependency scan (CI; needs osv-scanner)
+
 dotnet build DocAI.slnx
 dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj
 dotnet test tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj
