@@ -1,7 +1,7 @@
 # Capability Map: DocAI V1
 
 **Status:** PROPOSED (Phase 0 — awaiting human review before Plan/Implement)  
-**Source intent:** Project store `docs/intent/docai.md` (confirmed 2026-12-24)  
+**Source intent:** `docs/intent.md` (confirmed 2026-12-24)  
 **Module specs:** `spec/SPEC-docai-v1.md` (monolithic V1 spec; modules below are build slices)
 
 ## Modules
@@ -38,7 +38,7 @@ ingest → report-pipeline ──┘
 ## Out of map (V1 intent)
 
 - Public/developer API, webhooks, batch jobs
-- LLM-generated execution plans and user approval gates (legacy DocAI constitution — archived)
+- LLM-generated execution plans and user approval gates
 - Multi-user auth, SLAs, compliance certification, scale benchmarks
 - Video/audio ingest, Reducto-class proprietary parsing
 

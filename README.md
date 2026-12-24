@@ -2,22 +2,20 @@
 
 Upload documents, ask questions or request a report — get **cited** answers through a small, fixed agent pipeline behind a simple chat UI.
 
-**V1 spec (source of truth):** [`spec/SPEC-docai-v1.md`](spec/SPEC-docai-v1.md) · [`spec/capability-map.md`](spec/capability-map.md) · [`docs/architecture.md`](docs/architecture.md)
+**Docs:** [`docs/intent.md`](docs/intent.md) · [`spec/SPEC-docai-v1.md`](spec/SPEC-docai-v1.md) · [`spec/capability-map.md`](spec/capability-map.md) · [`docs/architecture.md`](docs/architecture.md) · [index](docs/README.md)
 
 ## What it does
 
 - **Upload** — Up to five documents per chat; parallel processing per file until each is ready.
 - **Quick ask** — Factual questions → retrieval → streamed answer with citations (no verifier chain).
 - **Report / analyze** — Compare or synthesize → document workers → verifier → writer → markdown with citations.
-- **Sessions** — Reopen earlier chats; progress and evidence stay visible — no plan-approval or delegate mode.
+- **Sessions** — Reopen earlier chats; progress and evidence stay visible.
 
 ## How it works
 
 - **Backend:** ASP.NET Core (.NET 10), custom orchestrator, PostgreSQL + `pgvector`.
 - **LLM:** Gemini via OpenAI-compatible API (embeddings + chat).
 - **Frontend:** React + Vite, chat-first workspace (shadcn-style).
-
-Legacy delegate/plan-approve documentation is archived under [`docs/archive/legacy/`](docs/archive/legacy/README.md).
 
 ## Requirements
 
@@ -47,9 +45,5 @@ dotnet test tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj
 cd frontend && npm ci && npm run build
 dotnet run --project evals/DocAI.Evals -- --offline
 ```
-
-## Project status
-
-Implementation is being realigned to the V1 spec (spec-driven development). The codebase may still contain legacy delegate endpoints and UI until migration tasks land. See [`docs/README.md`](docs/README.md) for the documentation index.
 
 Sample document: [`sample-faq.md`](sample-faq.md).

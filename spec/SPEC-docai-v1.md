@@ -3,7 +3,7 @@
 **Status:** PROPOSED (Phase 1 — Specify complete; human approval required before Plan/Implement)  
 **Capability map:** `spec/capability-map.md`  
 **Architecture narrative:** `docs/architecture.md`  
-**Confirmed intent:** Project store `docs/intent/docai.md`
+**Confirmed intent:** `docs/intent.md`
 
 ---
 
@@ -15,7 +15,7 @@
 4. **LLM** — Google Gemini via OpenAI-compatible HTTP API (`gemini-embedding-001`, `gemini-3.5-flash-lite` or successor); tests use fakes, CI never calls live LLM.
 5. **Document cap** — Up to **5** non-video documents **per chat session** (including scans/images once extractors exist).
 6. **Two fixed request paths** — No LLM-authored plans, no approve-before-run gates; routing is intent classification into ask vs report pipeline.
-7. **Legacy delegate/plan UI** — Superseded by this spec; archived docs describe the old direction only.
+7. **No plan-approval UX** — Intent routes to ask vs report only; not in V1 scope.
 
 ---
 
@@ -133,7 +133,7 @@ dotnet run --project evals/DocAI.Evals -- --offline
 ```
 docai/
 ├── spec/                    # Source of truth for V1 (this file + capability map)
-├── docs/                    # Human-oriented docs (index, architecture); legacy archived
+├── docs/                    # Human-oriented docs (intent, index, architecture)
 ├── backend/                 # ASP.NET Core API
 │   ├── Documents/           # ingest: upload, extract, chunk, embed
 │   ├── Rag/                 # chat-ask: retrieval + chat SSE pipeline
