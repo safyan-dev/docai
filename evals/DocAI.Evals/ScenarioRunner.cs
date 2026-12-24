@@ -30,10 +30,8 @@ public sealed record ScenarioRunResult(
     string? DeliverableTitle);
 
 /// <summary>
-/// T-32: end-to-end showcase scenario harness. Drives the REAL delegation pipeline
-/// (POST /api/docs → POST /api/tasks → submit → approve → runs → GET /api/runs/{id}
-/// → GET /api/runs/{id}/deliverable, with SSE events) for each scenario, then applies
-/// the deterministic structural checks of <see cref="ScenarioChecks"/> to the deliverable.
+/// V1 showcase scenario harness: session ingest → report SSE → session deliverable,
+/// then deterministic structural checks via <see cref="ScenarioChecks"/>.
 /// Modes mirror T-30's EvalRunner:
 ///   - offline: LLM surface faked (ScenarioChatClient / FakeEmbeddingClient + lexical
 ///     hashing embeddings). The canned replies are realistic reports; they still flow
@@ -146,91 +144,56 @@ public static class ScenarioRunner
         var checks = new List<CheckResult>();
         try
         {
-            // 1. Upload the scenario's document set.
-            var docIds = new List<string>();
-            var chunkCounts = new Dictionary<string, int>();
-            foreach (var doc in scenario.Docs)
-            {
-                var (id, chunks) = await UploadDocumentAsync(client, doc, output);
-                if (id is null) throw new InvalidOperationException($"upload failed for '{doc.Name}'");
-                docIds.Add(id);
-                chunkCounts[doc.Name] = chunks;
-            }
+            var sessionId = await CreateSessionAsync(client);
+            var (docIds, chunkCounts) = await UploadSessionDocumentsAsync(client, sessionId, scenario.Docs, output);
+            await WaitSessionDocumentsReadyAsync(client, sessionId, timeout);
 
             var (sourceNumbers, sourceCount) = SourceNumbers(scenario.Docs, chunkCounts);
 
-            // 2. Offline only: seed embeddings for the chunk texts (the ingestion embeds the
-            //    same texts) so the lexical fake retrieves real content.
             if (!options.Live)
                 SeedOfflineEmbeddings(scenario, fakeEmbeddings, client);
 
-            // 3. Delegate: plan → submit → approve → run.
             fakeChat.BeginScenario(
-                Substitute(scenario.PlanReply, docIds, sourceNumbers),
                 Substitute(scenario.StepReply, docIds, sourceNumbers),
                 Substitute(scenario.ConsolidatorReply, docIds, sourceNumbers));
 
-            var created = await client.PostAsJsonAsync("/api/tasks",
-                new { task = scenario.Task, documentIds = docIds }, EvalDefaults.Json);
-            if (!created.IsSuccessStatusCode)
-                throw new InvalidOperationException($"POST /api/tasks failed with {(int)created.StatusCode}: {await created.Content.ReadAsStringAsync()}");
-            var createdJson = await created.Content.ReadFromJsonAsync<JsonElement>(EvalDefaults.Json);
-            var planId = createdJson.GetProperty("planId").GetString()!;
+            var report = await RunSessionReportAsync(client, sessionId, scenario.Task, timeout);
+            checks.Add(report.Error is null
+                ? CheckResult.Ok()
+                : CheckResult.Fail($"report pipeline error: {report.Error}"));
 
-            if (!options.Live)
-                SeedStepInstructionEmbeddings(createdJson, fakeEmbeddings);
-
-            var submitted = await client.PostAsJsonAsync($"/api/plans/{planId}/submit", new { });
-            submitted.EnsureSuccessStatusCode();
-            var approved = await client.PostAsJsonAsync($"/api/plans/{planId}/approve", new { approvedBy = "scenario-gate" });
-            approved.EnsureSuccessStatusCode();
-
-            var runStarted = await client.PostAsJsonAsync($"/api/plans/{planId}/runs", new { });
-            if (!runStarted.IsSuccessStatusCode)
-                throw new InvalidOperationException($"POST /api/plans/{planId}/runs failed with {(int)runStarted.StatusCode}: {await runStarted.Content.ReadAsStringAsync()}");
-            var runId = (await runStarted.Content.ReadFromJsonAsync<JsonElement>(EvalDefaults.Json)).GetProperty("runId").GetString()!;
-
-            // 4. Poll the run to a terminal state, then capture its event stream.
-            var run = await WaitForTerminalRunAsync(client, runId, timeout);
-            var events = await ReadRunEventsAsync(client, runId);
-            var runView = ToRunView(run);
-
-            // 5. Fetch the deliverable (persisted asynchronously after consolidation).
-            var deliverable = await WaitForDeliverableAsync(client, runId, timeout);
-
-            // 6. Deterministic checks: process gates + structural gates on the deliverable.
-            checks.AddRange(ScenarioChecks.ProcessChecks(runView));
-            checks.Add(ScenarioChecks.EventsWellOrdered(events));
-
-            if (deliverable is { } deliverableJson)
+            if (report.ReportId is null)
             {
-                var content = deliverableJson.GetProperty("content").GetString() ?? "";
-                var verification = ToVerification(deliverableJson);
-                var sources = ToSourceEntries(deliverableJson);
-                var config = scenario.Checks;
-                var entries = ScenarioChecks.ParseListEntries(content);
-                var differenceEntries = ScenarioChecks.DifferenceEntries(entries, config.DifferenceMarkers);
-
-                checks.Add(ScenarioChecks.DifferenceCountMatches(entries, config.DifferenceMarkers, config.ExpectedDifferences));
-                checks.Add(ScenarioChecks.EntriesCiteBothDocs(differenceEntries, sources, config.RequiredDocNames));
-                checks.Add(ScenarioChecks.NoInventedClauses(differenceEntries, ScenarioChecks.Body(content), config.ClauseMarkers, config.ForbiddenClauseMarkers));
-                checks.Add(ScenarioChecks.ConflictFlaggedWithBothValues(content, verification, config.ConflictValues, config.MinConflicting));
-                checks.Add(ScenarioChecks.FindingsPresent(content, verification, config.MinFindings));
-                if (config.RequireAllCited)
-                    checks.Add(ScenarioChecks.AllClaimsCited(content, sourceCount));
-                checks.Add(ScenarioChecks.LegendConsistent(verification));
-
-                return new ScenarioRunResult(
-                    scenario,
-                    checks.All(check => check.Pass),
-                    checks,
-                    runView.Status == "completed",
-                    runView.Executions.Count,
-                    deliverableJson.TryGetProperty("title", out var title) ? title.GetString() : null);
+                checks.Add(CheckResult.Fail("report SSE ended without a deliverable"));
+                return new ScenarioRunResult(scenario, false, checks, false, 0, null);
             }
 
-            checks.Add(CheckResult.Fail("no deliverable was produced for the completed run"));
-            return new ScenarioRunResult(scenario, false, checks, runView.Status == "completed", runView.Executions.Count, null);
+            var deliverable = await client.GetFromJsonAsync<JsonElement>(
+                $"/api/sessions/{sessionId}/reports/{report.ReportId}/deliverable", EvalDefaults.Json);
+
+            var content = deliverable.GetProperty("markdown").GetString() ?? report.Markdown ?? "";
+            var verification = ToVerification(deliverable);
+            var sources = ToSourceEntries(deliverable);
+            var config = scenario.Checks;
+            var entries = ScenarioChecks.ParseListEntries(content);
+            var differenceEntries = ScenarioChecks.DifferenceEntries(entries, config.DifferenceMarkers);
+
+            checks.Add(ScenarioChecks.DifferenceCountMatches(entries, config.DifferenceMarkers, config.ExpectedDifferences));
+            checks.Add(ScenarioChecks.EntriesCiteBothDocs(differenceEntries, sources, config.RequiredDocNames));
+            checks.Add(ScenarioChecks.NoInventedClauses(differenceEntries, ScenarioChecks.Body(content), config.ClauseMarkers, config.ForbiddenClauseMarkers));
+            checks.Add(ScenarioChecks.ConflictFlaggedWithBothValues(content, verification, config.ConflictValues, config.MinConflicting));
+            checks.Add(ScenarioChecks.FindingsPresent(content, verification, config.MinFindings));
+            if (config.RequireAllCited)
+                checks.Add(ScenarioChecks.AllClaimsCited(content, sourceCount));
+            checks.Add(ScenarioChecks.LegendConsistent(verification));
+
+            return new ScenarioRunResult(
+                scenario,
+                checks.All(check => check.Pass),
+                checks,
+                report.Error is null,
+                report.Stages,
+                deliverable.TryGetProperty("title", out var title) ? title.GetString() : null);
         }
         catch (Exception exception)
         {
@@ -239,20 +202,104 @@ public static class ScenarioRunner
         }
     }
 
-    static async Task<(string? Id, int Chunks)> UploadDocumentAsync(HttpClient client, ScenarioDoc doc, TextWriter output)
+    static async Task<string> CreateSessionAsync(HttpClient client)
+    {
+        var response = await client.PostAsync("/api/sessions", content: null);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(EvalDefaults.Json))
+            .GetProperty("id").GetString()!;
+    }
+
+    static async Task<(List<string> DocIds, Dictionary<string, int> ChunkCounts)> UploadSessionDocumentsAsync(
+        HttpClient client,
+        string sessionId,
+        ScenarioDoc[] docs,
+        TextWriter output)
     {
         using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(doc.Content, Encoding.UTF8, "text/markdown"), "file", doc.Name);
+        foreach (var doc in docs)
+            form.Add(new StringContent(doc.Content, Encoding.UTF8, "text/markdown"), "files", doc.Name);
 
-        var response = await client.PostAsync("/api/docs", form);
+        var response = await client.PostAsync($"/api/sessions/{sessionId}/documents", form);
         if (!response.IsSuccessStatusCode)
-        {
-            await output.WriteLineAsync($"error: upload of '{doc.Name}' failed with {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
-            return (null, 0);
-        }
+            throw new InvalidOperationException(
+                $"session upload failed with {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
 
         var json = await response.Content.ReadFromJsonAsync<JsonElement>(EvalDefaults.Json);
-        return (json.GetProperty("id").GetString(), json.GetProperty("chunks").GetInt32());
+        var docIds = new List<string>();
+        var chunkCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var row in json.GetProperty("documents").EnumerateArray())
+        {
+            var name = row.GetProperty("name").GetString()!;
+            docIds.Add(row.GetProperty("id").GetString()!);
+            chunkCounts[name] = row.TryGetProperty("chunks", out var chunks) ? chunks.GetInt32() : 1;
+            await output.WriteLineAsync($"  uploaded {name} ({chunkCounts[name]} chunks)");
+        }
+
+        return (docIds, chunkCounts);
+    }
+
+    static async Task WaitSessionDocumentsReadyAsync(HttpClient client, string sessionId, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            var rows = await client.GetFromJsonAsync<JsonElement>($"/api/sessions/{sessionId}/documents", EvalDefaults.Json);
+            var allReady = true;
+            foreach (var row in rows.EnumerateArray())
+            {
+                var status = row.GetProperty("status").GetString();
+                if (status == "failed")
+                    throw new InvalidOperationException($"document '{row.GetProperty("name").GetString()}' failed ingest");
+                if (status != "ready") allReady = false;
+            }
+
+            if (allReady) return;
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException($"session {sessionId} documents did not reach ready within {timeout.TotalSeconds:0}s");
+    }
+
+    sealed record SessionReportResult(string? ReportId, string? Markdown, string? Error, int Stages);
+
+    static async Task<SessionReportResult> RunSessionReportAsync(
+        HttpClient client, string sessionId, string message, TimeSpan timeout)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/sessions/{sessionId}/report")
+        {
+            Content = JsonContent.Create(new { message }, options: EvalDefaults.Json),
+        };
+        using var cts = new CancellationTokenSource(timeout);
+        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token);
+        if (!response.IsSuccessStatusCode)
+            return new SessionReportResult(null, null, await response.Content.ReadAsStringAsync(), 0);
+
+        string? reportId = null;
+        string? markdown = null;
+        string? error = null;
+        var stages = 0;
+        using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+        using var reader = new StreamReader(stream);
+        while (!reader.EndOfStream)
+        {
+            var line = await reader.ReadLineAsync(cts.Token);
+            if (line is null || !line.StartsWith("data: ", StringComparison.Ordinal)) continue;
+
+            var ev = JsonSerializer.Deserialize<JsonElement>(line["data: ".Length..], EvalDefaults.Json);
+            var type = ev.GetProperty("type").GetString();
+            if (type == "stage") stages++;
+            if (type == "done")
+            {
+                reportId = ev.GetProperty("reportId").GetString();
+                markdown = ev.TryGetProperty("markdown", out var md) ? md.GetString() : null;
+            }
+
+            if (type == "error")
+                error = ev.TryGetProperty("message", out var messageEl) ? messageEl.GetString() : "report error";
+        }
+
+        return new SessionReportResult(reportId, markdown, error, stages);
     }
 
     /// <summary>
@@ -296,101 +343,11 @@ public static class ScenarioRunner
             fakeEmbeddings.Vectors[text] = embedder.Embed(text);
     }
 
-    static void SeedStepInstructionEmbeddings(JsonElement createdJson, FakeEmbeddingClient fakeEmbeddings)
-    {
-        if (!createdJson.TryGetProperty("plan", out var plan) || !plan.TryGetProperty("steps", out var steps)) return;
-        var embedder = new LexicalEmbedder(
-            fakeEmbeddings.Vectors.Keys.Where(key => key.Length > 0));
-        foreach (var step in steps.EnumerateArray())
-        {
-            if (step.TryGetProperty("instruction", out var instruction))
-                fakeEmbeddings.Vectors[instruction.GetString() ?? ""] = embedder.Embed(instruction.GetString() ?? "");
-        }
-    }
-
-    static async Task<JsonElement> WaitForTerminalRunAsync(HttpClient client, string runId, TimeSpan timeout)
-    {
-        var deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            var run = await client.GetFromJsonAsync<JsonElement>($"/api/runs/{runId}", EvalDefaults.Json);
-            var status = run.GetProperty("status").GetString();
-            if (status is "completed" or "failed" or "cancelled") return run;
-            await Task.Delay(100);
-        }
-
-        throw new TimeoutException($"run {runId} did not reach a terminal state within {timeout.TotalSeconds:0}s");
-    }
-
-    static async Task<JsonElement?> WaitForDeliverableAsync(HttpClient client, string runId, TimeSpan timeout)
-    {
-        var deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            var response = await client.GetAsync($"/api/runs/{runId}/deliverable");
-            if (response.IsSuccessStatusCode)
-                return await response.Content.ReadFromJsonAsync<JsonElement>(EvalDefaults.Json);
-            if (DateTime.UtcNow + TimeSpan.FromSeconds(1) > deadline) break;
-            await Task.Delay(100);
-        }
-
-        return null;
-    }
-
-    /// <summary>Reads the run's SSE stream until the deliverable event (then cancels the subscription).</summary>
-    static async Task<List<(long Sequence, string Type)>> ReadRunEventsAsync(HttpClient client, string runId)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/runs/{runId}/events");
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-        response.EnsureSuccessStatusCode();
-
-        var events = new List<(long, string)>();
-        using var stream = await response.Content.ReadAsStreamAsync();
-        using var reader = new StreamReader(stream);
-        while (!reader.EndOfStream)
-        {
-            var line = await reader.ReadLineAsync();
-            if (line is null || !line.StartsWith("data: ", StringComparison.Ordinal)) continue;
-
-            try
-            {
-                var envelope = JsonSerializer.Deserialize<JsonElement>(line["data: ".Length..]);
-                var type = envelope.GetProperty("type").GetString() ?? "";
-                var sequence = envelope.GetProperty("sequence").GetInt64();
-                events.Add((sequence, type));
-                if (type == "deliverable") break;
-            }
-            catch (JsonException)
-            {
-                // Malformed frame: skip (the payload check surface is the run state).
-            }
-        }
-
-        return events;
-    }
-
-    static ScenarioRunView ToRunView(JsonElement run)
-    {
-        var executions = new List<ScenarioExecutionView>();
-        if (run.TryGetProperty("executions", out var executionArray) && executionArray.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var execution in executionArray.EnumerateArray())
-            {
-                executions.Add(new ScenarioExecutionView(
-                    execution.TryGetProperty("stepId", out var stepId) ? stepId.GetString() ?? "" : "",
-                    execution.TryGetProperty("status", out var status) ? status.GetString() ?? "" : ""));
-            }
-        }
-
-        return new ScenarioRunView(
-            run.GetProperty("status").GetString() ?? "",
-            run.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String ? error.GetString() : null,
-            executions);
-    }
-
     static DeliverableVerificationSummary ToVerification(JsonElement deliverable)
     {
-        var verification = deliverable.GetProperty("verification");
+        var referencesJson = deliverable.GetProperty("referencesJson").GetString() ?? "{}";
+        var root = JsonSerializer.Deserialize<JsonElement>(referencesJson, EvalDefaults.Json);
+        var verification = root.GetProperty("verification");
         return new DeliverableVerificationSummary(
             Total: verification.GetProperty("total").GetInt32(),
             Verified: verification.GetProperty("verified").GetInt32(),
@@ -401,17 +358,19 @@ public static class ScenarioRunner
     static List<DeliverableSourceEntry> ToSourceEntries(JsonElement deliverable)
     {
         var sources = new List<DeliverableSourceEntry>();
-        if (deliverable.TryGetProperty("references", out var references) && references.ValueKind == JsonValueKind.Array)
+        var referencesJson = deliverable.GetProperty("referencesJson").GetString() ?? "{}";
+        var root = JsonSerializer.Deserialize<JsonElement>(referencesJson, EvalDefaults.Json);
+        if (!root.TryGetProperty("sources", out var references) || references.ValueKind != JsonValueKind.Array)
+            return sources;
+
+        foreach (var source in references.EnumerateArray())
         {
-            foreach (var source in references.EnumerateArray())
-            {
-                sources.Add(new DeliverableSourceEntry(
-                    N: source.GetProperty("n").GetInt32(),
-                    DocId: source.TryGetProperty("docId", out var docId) ? docId.GetString() ?? "" : "",
-                    DocName: source.TryGetProperty("docName", out var docName) ? docName.GetString() ?? "" : "",
-                    ChunkIndex: source.TryGetProperty("chunkIndex", out var chunkIndex) ? chunkIndex.GetInt32() : 0,
-                    CitedBy: []));
-            }
+            sources.Add(new DeliverableSourceEntry(
+                N: source.GetProperty("n").GetInt32(),
+                DocId: source.TryGetProperty("docId", out var docId) ? docId.GetString() ?? "" : "",
+                DocName: source.TryGetProperty("docName", out var docName) ? docName.GetString() ?? "" : "",
+                ChunkIndex: source.TryGetProperty("chunkIndex", out var chunkIndex) ? chunkIndex.GetInt32() : 0,
+                CitedBy: []));
         }
 
         return sources;
@@ -424,7 +383,7 @@ public static class ScenarioRunner
         TextWriter output)
     {
         await output.WriteLineAsync();
-        await output.WriteLineAsync($"{"scenario",-6} {"title",-26} {"pass",-5} {"run",-6} {"steps",-6} {"checks",-8}");
+        await output.WriteLineAsync($"{"scenario",-6} {"title",-26} {"pass",-5} {"report",-6} {"stages",-6} {"checks",-8}");
         foreach (var result in results)
         {
             await output.WriteLineAsync(
@@ -448,9 +407,9 @@ public static class ScenarioRunner
 
         await output.WriteLineAsync();
         await output.WriteLineAsync(
-            $"process: {completedRuns}/{results.Count} runs completed " +
+            $"process: {completedRuns}/{results.Count} reports completed " +
             $"(completion rate {completedRuns / (double)Math.Max(1, results.Count):F2}), " +
-            $"{results.Sum(result => result.StepCount)} steps executed");
+            $"{results.Sum(result => result.StepCount)} report stages observed");
 
         var baselinePath = options.BaselinePath ?? Path.Combine(options.Root, "evals", "scenarios-baseline.json");
         var current = results.Select(result => new StoredScenarioResult(

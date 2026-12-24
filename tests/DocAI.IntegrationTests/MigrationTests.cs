@@ -74,9 +74,6 @@ public sealed class MigrationTests(DocAIApp app) : IAsyncLifetime
         Assert.Contains("chunks", tables);
         Assert.Contains("chat_sessions", tables);
         Assert.Contains("chat_messages", tables);
-        Assert.Contains("plans", tables);
-        Assert.Contains("runs", tables);
-        Assert.Contains("agent_executions", tables);
         Assert.Contains("deliverables", tables);
     }
 

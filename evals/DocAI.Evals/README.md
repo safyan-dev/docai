@@ -62,10 +62,9 @@ alternatives matched by `keywords` appearing in the chunk text or by document `c
 
 ## Scenarios (T-32)
 
-`--scenarios` runs the end-to-end showcase scenarios — the delegation loop end to end:
-upload documents → `POST /api/tasks` → `submit` → `approve` → `runs` → poll
-`GET /api/runs/{id}` to terminal → read the run's SSE events → fetch
-`GET /api/runs/{id}/deliverable` → apply deterministic structural checks to the deliverable.
+`--scenarios` runs the V1 showcase path end to end: create session → batch ingest →
+`POST /api/sessions/{id}/report` (SSE) → `GET /api/sessions/{id}/reports/{reportId}/deliverable`,
+then apply deterministic structural checks to the stored markdown.
 
 ```sh
 dotnet run --project evals/DocAI.Evals -- --scenarios --offline            # fakes; exit 0 gate
