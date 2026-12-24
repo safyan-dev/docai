@@ -9,7 +9,6 @@ using DocAI.Documents;
 using DocAI.Guardrails;
 using DocAI.Llm;
 using DocAI.Memory;
-using DocAI.Monitoring;
 using DocAI.Orchestration;
 using DocAI.Rag;
 using DocAI.Search;
@@ -65,8 +64,6 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IToolRegistry>(sp => new ToolRegistry(
             sp.GetServices<ITool>(),
             sp.GetService<ILogger<ToolRegistry>>()));
-        services.AddSingleton<EventHub>();
-
         services.AddSingleton<ISessionDeliverableStore, DbSessionDeliverableStore>();
 
         return services;

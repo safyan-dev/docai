@@ -6,7 +6,6 @@ using DocAI.DependencyInjection;
 using DocAI.Documents;
 using DocAI.Llm;
 using DocAI.Memory;
-using DocAI.Monitoring;
 using DocAI.Orchestration;
 using DocAI.Rag;
 using DocAI.Search;
