@@ -231,27 +231,27 @@ export function useWorkspace() {
 
   // ---- M-02 document drop / upload (spec §7.2, §8.1) ----------------------
 
-  // One message per drop event, one row per file. Uploads run sequentially
-  // (the backend parses one form file per request); a failure does not abort
-  // the batch. Two-phase honest MVP semantics: queued → processing (the
-  // synchronous chunking-and-embedding request in flight) → ready on a 200,
-  // or failed with the backend's own error copy.
+  // One message per drop event, one row per file. Batch POST to the session
+  // documents API; per-file ready/failed comes from the response body.
   async function uploadFiles(fileList) {
-    const files = [...fileList];
-    if (files.length === 0) return; // a cancel mid-drop leaves the message un-created
+    const sessionId = stateRef.current?.sessionId;
+    if (!sessionId) {
+      showToast("Chat session is still starting — try again in a moment.");
+      return;
+    }
+    const files = [...fileList].slice(0, 5);
+    if (files.length === 0) return;
+    if (fileList.length > 5) showToast("Only five documents are allowed per chat.");
+
     const msgId = uid();
     const msg = {
       id: msgId,
       kind: "docs",
       at: Date.now(),
       files: files.map(f => ({
-        id: uid(), name: f.name, size: f.size, status: "queued", error: null, chunks: null,
+        id: uid(), name: f.name, size: f.size, status: "processing", error: null, chunks: null, injectionFindings: [],
       })),
-      // A drop during a live run: the run operates on its frozen doc-set
-      // snapshot, so state the safe truth (spec §8.1; Q-04 stays open).
-      note: state.runs.some(r => r.status === "running")
-        ? "Documents added now won't join running plans."
-        : null,
+      note: null,
     };
     dispatch({ type: "MSG_APPENDED", msgs: [msg] });
     dispatch({ type: "UPLOADING_SET", value: true });
@@ -263,39 +263,39 @@ export function useWorkspace() {
 
     let ready = 0;
     const failures = [];
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const row = msg.files[i];
-      // Client-side gate with the exact backend copy (400 response strings).
-      if (!/\.(txt|md)$/i.test(file.name)) {
-        patchRow(row.id, { status: "failed", error: "Only .txt and .md files are supported" });
-        failures.push({ name: file.name, reason: "Only .txt and .md files are supported" });
-        continue;
+    try {
+      const fd = new FormData();
+      for (const file of files) fd.append("files", file);
+      const res = await fetch(`/api/sessions/${sessionId}/documents`, { method: "POST", body: fd });
+      if (!res.ok) throw new Error(await readApiError(res));
+      const payload = await res.json();
+      const byName = new Map((payload.documents ?? []).map(row => [row.name, row]));
+      for (const row of msg.files) {
+        const result = byName.get(row.name);
+        if (!result) {
+          patchRow(row.id, { status: "failed", error: "No upload result returned" });
+          failures.push({ name: row.name, reason: "No upload result returned" });
+          continue;
+        }
+        const status = result.status ?? (result.error ? "failed" : "ready");
+        patchRow(row.id, {
+          status,
+          error: result.error ?? null,
+          chunks: result.chunks ?? null,
+          injectionFindings: result.injectionFindings ?? [],
+          docId: result.id ?? null,
+        });
+        if (status === "ready") ready++;
+        else failures.push({ name: row.name, reason: result.error ?? status });
       }
-      if (file.size === 0) {
-        patchRow(row.id, { status: "failed", error: "File is empty" });
-        failures.push({ name: file.name, reason: "File is empty" });
-        continue;
-      }
-      patchRow(row.id, { status: "processing" });
-      try {
-        const fd = new FormData();
-        fd.append("file", file);
-        const res = await fetch("/api/docs", { method: "POST", body: fd });
-        if (!res.ok) throw new Error(await readApiError(res));
-        const data = await res.json();
-        if (!data.id) throw new Error("Upload did not return a document id");
-        patchRow(row.id, { status: "ready", chunks: data.chunks ?? null });
-        ready++;
-      } catch (err) {
-        const reason = err?.message ?? String(err);
-        patchRow(row.id, { status: "failed", error: reason });
-        failures.push({ name: file.name, reason });
-      }
+    } catch (err) {
+      const reason = err?.message ?? String(err);
+      for (const row of msg.files) patchRow(row.id, { status: "failed", error: reason });
+      failures.push(...msg.files.map(row => ({ name: row.name, reason })));
     }
     dispatch({ type: "UPLOADING_SET", value: false });
-    loadDocs();
-    if (ready > 0) announce(files.length === 1 ? "1 document added" : `${ready} documents added`);
+    await loadDocs();
+    if (ready > 0) announce(ready === 1 ? "1 document added" : `${ready} documents added`);
     for (const f of failures) announce(`${f.name} failed: ${f.reason}`);
   }
 

@@ -107,8 +107,12 @@ const UPLOAD_STATUS = { queued: "queued", processing: "processing" };
 function DocRow({ doc, messages, removeDoc, inspectDoc }) {
   const [confirming, setConfirming] = useState(false);
 
-  let status = "ready";
-  let statusWord = "Ready";
+  let status = doc.ingestStatus ?? "ready";
+  let statusWord = status === "failed" ? "Failed"
+    : status === "processing" ? "Processing"
+    : status === "queued" ? "Queued"
+    : "Ready";
+  if (doc.error && status === "failed") statusWord = doc.error;
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.kind !== "docs") continue;
