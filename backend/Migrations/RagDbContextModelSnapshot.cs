@@ -214,15 +214,26 @@ namespace DocAI.Migrations
                         .HasColumnType("text")
                         .HasColumnName("format");
 
+                    b.Property<string>("MessageId")
+                        .HasColumnType("text")
+                        .HasColumnName("message_id");
+
                     b.Property<string>("ReferencesJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
                         .HasColumnName("references_json");
 
+                    b.Property<string>("ReportId")
+                        .HasColumnType("text")
+                        .HasColumnName("report_id");
+
                     b.Property<string>("RunId")
-                        .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("run_id");
+
+                    b.Property<string>("SessionId")
+                        .HasColumnType("text")
+                        .HasColumnName("session_id");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -231,8 +242,15 @@ namespace DocAI.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ReportId")
+                        .IsUnique()
+                        .HasFilter("report_id IS NOT NULL");
+
                     b.HasIndex("RunId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("run_id IS NOT NULL");
+
+                    b.HasIndex("SessionId", "MessageId", "CreatedAt");
 
                     b.ToTable("deliverables", (string)null);
                 });
@@ -394,15 +412,6 @@ namespace DocAI.Migrations
                         .IsRequired();
 
                     b.Navigation("Document");
-                });
-
-            modelBuilder.Entity("DocAI.Data.DeliverableEntity", b =>
-                {
-                    b.HasOne("DocAI.Data.RunEntity", null)
-                        .WithMany()
-                        .HasForeignKey("RunId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("DocAI.Data.DocumentEntity", b =>

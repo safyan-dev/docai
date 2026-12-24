@@ -26,7 +26,7 @@ public interface IReportVerifierStage
 
 public interface IReportWriterStage
 {
-    Task<string> RunWriterAsync(
+    Task<DeliverableContent> RunWriterAsync(
         string prompt,
         IReadOnlyList<VerifiedReportClaim> claims,
         CancellationToken cancellationToken = default);

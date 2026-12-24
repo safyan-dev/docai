@@ -87,6 +87,7 @@ public static class ServiceCollectionExtensions
 
         // T-20: deliverable consolidation of completed runs.
         services.AddSingleton<IDeliverableStore, DbDeliverableStore>();
+        services.AddSingleton<ISessionDeliverableStore, DbSessionDeliverableStore>();
         services.AddSingleton<IConsolidator, ReportConsolidator>();
 
         // T-23: token -> estimated USD cost from the configured price table (estimate only).

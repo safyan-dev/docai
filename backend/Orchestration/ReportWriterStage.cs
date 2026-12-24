@@ -5,13 +5,20 @@ namespace DocAI.Orchestration;
 
 public sealed class ReportWriterStage(IChatClient chatClient) : IReportWriterStage
 {
-    public async Task<string> RunWriterAsync(
+    public async Task<DeliverableContent> RunWriterAsync(
         string prompt,
         IReadOnlyList<VerifiedReportClaim> claims,
         CancellationToken cancellationToken = default)
     {
         if (claims.Count == 0)
-            return "# Report\n\n_No findings to synthesize._";
+        {
+            return new DeliverableContent(
+                "Session report",
+                "markdown",
+                "# Report\n\n_No findings to synthesize._",
+                "{}",
+                new VerificationReport([]));
+        }
 
         var sourceRefs = claims
             .Select((claim, index) => new SourceRef(
@@ -36,6 +43,6 @@ public sealed class ReportWriterStage(IChatClient chatClient) : IReportWriterSta
             chatClient,
             cancellationToken).ConfigureAwait(false);
 
-        return content.ContentMd;
+        return content;
     }
 }

@@ -156,18 +156,21 @@ public sealed class RagDbContext(
             entity.ToTable("deliverables");
             entity.HasKey(deliverable => deliverable.Id);
             entity.Property(deliverable => deliverable.Id).HasColumnName("id").ValueGeneratedOnAdd();
-            entity.Property(deliverable => deliverable.RunId).HasColumnName("run_id").IsRequired();
+            entity.Property(deliverable => deliverable.RunId).HasColumnName("run_id");
+            entity.Property(deliverable => deliverable.ReportId).HasColumnName("report_id");
+            entity.Property(deliverable => deliverable.SessionId).HasColumnName("session_id");
+            entity.Property(deliverable => deliverable.MessageId).HasColumnName("message_id");
             entity.Property(deliverable => deliverable.Title).HasColumnName("title").IsRequired();
             entity.Property(deliverable => deliverable.Format).HasColumnName("format").IsRequired();
             entity.Property(deliverable => deliverable.ContentMd).HasColumnName("content_md").IsRequired();
             entity.Property(deliverable => deliverable.ReferencesJson).HasColumnName("references_json").HasColumnType("jsonb").IsRequired();
             entity.Property(deliverable => deliverable.CreatedAt).HasColumnName("created_at");
 
-            entity.HasIndex(deliverable => deliverable.RunId).IsUnique();
-            entity.HasOne<RunEntity>()
-                .WithMany()
-                .HasForeignKey(deliverable => deliverable.RunId)
-                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(deliverable => deliverable.RunId).IsUnique()
+                .HasFilter("run_id IS NOT NULL");
+            entity.HasIndex(deliverable => deliverable.ReportId).IsUnique()
+                .HasFilter("report_id IS NOT NULL");
+            entity.HasIndex(deliverable => new { deliverable.SessionId, deliverable.MessageId, deliverable.CreatedAt });
         });
     }
 }

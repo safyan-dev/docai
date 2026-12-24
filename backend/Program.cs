@@ -129,33 +129,77 @@ app.MapPost("/api/sessions/{sessionId}/documents", async (
     });
 });
 
+app.MapGet("/api/sessions/{sessionId}/reports/{reportId}/deliverable", async (
+    string sessionId,
+    string reportId,
+    ISessionDeliverableStore deliverables,
+    CancellationToken ct) =>
+{
+    var deliverable = await deliverables.GetByReportIdAsync(reportId, ct);
+    if (deliverable is null || !string.Equals(deliverable.SessionId, sessionId, StringComparison.Ordinal))
+        return Results.NotFound();
+
+    return Results.Ok(SessionDeliverableResponse(deliverable));
+});
+
+app.MapGet("/api/sessions/{sessionId}/deliverables/latest", async (
+    string sessionId,
+    string? messageId,
+    ISessionDeliverableStore deliverables,
+    CancellationToken ct) =>
+{
+    var deliverable = await deliverables.GetLatestAsync(sessionId, messageId, ct);
+    return deliverable is null ? Results.NotFound() : Results.Ok(SessionDeliverableResponse(deliverable));
+});
+
 app.MapPost("/api/sessions/{sessionId}/report", async (
     string sessionId,
     ReportReq body,
     HttpResponse res,
     IReportPipeline pipeline,
+    ISessionDeliverableStore deliverables,
     CancellationToken ct) =>
 {
     if (string.IsNullOrWhiteSpace(body.Message)) return Results.BadRequest("message is required");
 
+    var reportId = Guid.NewGuid().ToString("N");
     res.ContentType = "text/event-stream";
     try
     {
         await foreach (var reportEvent in pipeline.RunAsync(sessionId, body.Message, ct))
         {
-            object payload = reportEvent switch
+            object payload;
+            if (reportEvent is ReportDoneEvent done)
             {
-                ReportStageProgressEvent stage => new
+                await deliverables.SaveAsync(
+                    new SessionDeliverableRecord(
+                        reportId,
+                        sessionId,
+                        body.MessageId,
+                        done.Title,
+                        "markdown",
+                        done.Markdown,
+                        done.ReferencesJson,
+                        DateTimeOffset.UtcNow),
+                    ct);
+                payload = new { type = "done", reportId, markdown = done.Markdown };
+            }
+            else
+            {
+                payload = reportEvent switch
                 {
-                    type = "stage",
-                    stage = stage.Stage.ToString().ToLowerInvariant(),
-                    complete = stage.Complete,
-                    elapsedMs = stage.ElapsedMs,
-                },
-                ReportDoneEvent done => new { type = "done", markdown = done.Markdown },
-                ReportErrorEvent error => new { type = "error", message = error.Message },
-                _ => new { type = "error", message = "unknown report event" },
-            };
+                    ReportStageProgressEvent stage => new
+                    {
+                        type = "stage",
+                        stage = stage.Stage.ToString().ToLowerInvariant(),
+                        complete = stage.Complete,
+                        elapsedMs = stage.ElapsedMs,
+                    },
+                    ReportErrorEvent error => new { type = "error", message = error.Message },
+                    _ => new { type = "error", message = "unknown report event" },
+                };
+            }
+
             await res.WriteAsync($"data: {JsonSerializer.Serialize(payload, json)}\n\n", ct);
             await res.Body.FlushAsync(ct);
         }
@@ -395,6 +439,18 @@ static async Task<DeliverableRecord?> CompletedRunDeliverableAsync(string runId,
     return await deliverables.GetByRunIdAsync(runId, ct);
 }
 
+static object SessionDeliverableResponse(SessionDeliverableRecord deliverable) => new
+{
+    reportId = deliverable.ReportId,
+    sessionId = deliverable.SessionId,
+    messageId = deliverable.MessageId,
+    title = deliverable.Title,
+    format = deliverable.Format,
+    markdown = deliverable.ContentMd,
+    referencesJson = deliverable.ReferencesJson,
+    createdAt = deliverable.CreatedAtUtc,
+};
+
 app.MapGet("/api/runs/{id}/deliverable", async (string id, IRunStore runs, IDeliverableStore deliverables, CancellationToken ct) =>
 {
     var deliverable = await CompletedRunDeliverableAsync(id, runs, deliverables, ct);
@@ -435,7 +491,7 @@ app.MapGet("/api/runs/{id}/deliverable/download", async (string id, IRunStore ru
 app.Run("http://localhost:5080");
 record ChatReq(string SessionId, string Message, string[]? DocumentIds = null);
 
-record ReportReq(string Message);
+record ReportReq(string Message, string? MessageId = null);
 record CreateTaskReq(string Task, string[]? DocumentIds = null);
 record ApprovePlanReq(string? ApprovedBy = null);
 

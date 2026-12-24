@@ -6,7 +6,7 @@ public abstract record ReportEvent;
 
 public sealed record ReportStageProgressEvent(ReportStage Stage, bool Complete, long ElapsedMs) : ReportEvent;
 
-public sealed record ReportDoneEvent(string Markdown) : ReportEvent;
+public sealed record ReportDoneEvent(string Markdown, string ReferencesJson, string Title) : ReportEvent;
 
 public sealed record ReportErrorEvent(string Message) : ReportEvent;
 

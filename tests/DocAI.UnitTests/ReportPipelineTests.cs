@@ -43,7 +43,8 @@ public sealed class ReportPipelineTests
         Assert.Equal(ReportStage.Writer, progress[^1].Stage);
         Assert.True(progress[^1].Complete);
         Assert.IsType<ReportDoneEvent>(events[^1]);
-        Assert.Contains("report", ((ReportDoneEvent)events[^1]).Markdown, StringComparison.OrdinalIgnoreCase);
+        var done = (ReportDoneEvent)events[^1];
+        Assert.Contains("report", done.Markdown, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -79,10 +80,15 @@ public sealed class ReportPipelineTests
                 new VerifiedReportClaim("finding one", TrustLabel.Verified, findings[0]),
             ]);
 
-        public Task<string> RunWriterAsync(
+        public Task<DeliverableContent> RunWriterAsync(
             string prompt,
             IReadOnlyList<VerifiedReportClaim> claims,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult("# Session report\n\nGrounded claim [1].");
+            Task.FromResult(new DeliverableContent(
+                "Session report",
+                "markdown",
+                "# Session report\n\nGrounded claim [1].",
+                "{}",
+                new VerificationReport([])));
     }
 }

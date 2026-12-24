@@ -39,9 +39,9 @@ public sealed class ReportVerifierWriterTests
                 new ReportDocumentFinding("d1", "a.txt", 0, "The refund window is thirty days.")),
         };
 
-        var markdown = await writer.RunWriterAsync("Summarize refunds", claims);
+        var content = await writer.RunWriterAsync("Summarize refunds", claims);
 
-        Assert.Contains("Report", markdown);
+        Assert.Contains("Report", content.ContentMd);
         Assert.NotEmpty(chat.LastStreamRequest);
     }
 }

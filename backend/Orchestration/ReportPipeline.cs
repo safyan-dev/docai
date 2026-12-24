@@ -39,10 +39,10 @@ public sealed class ReportPipeline(
         yield return Stage(ReportStage.Verifier, complete: true);
 
         yield return Stage(ReportStage.Writer, complete: false);
-        var markdown = await writer.RunWriterAsync(prompt, claims, cancellationToken).ConfigureAwait(false);
+        var deliverable = await writer.RunWriterAsync(prompt, claims, cancellationToken).ConfigureAwait(false);
         yield return Stage(ReportStage.Writer, complete: true);
 
-        yield return new ReportDoneEvent(markdown);
+        yield return new ReportDoneEvent(deliverable.ContentMd, deliverable.ReferencesJson, deliverable.Title);
 
         ReportStageProgressEvent Stage(ReportStage stage, bool complete) =>
             new(stage, complete, stopwatch.ElapsedMilliseconds);

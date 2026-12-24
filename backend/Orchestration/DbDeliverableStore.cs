@@ -36,7 +36,7 @@ public sealed class DbDeliverableStore(IDbContextFactory<RagDbContext> dbFactory
     }
 
     static DeliverableRecord Map(DeliverableEntity entity) => new(
-        RunId: entity.RunId,
+        RunId: entity.RunId ?? "",
         Title: entity.Title,
         Format: entity.Format,
         ContentMd: entity.ContentMd,
