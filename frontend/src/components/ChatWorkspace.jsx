@@ -3,6 +3,7 @@ import LeftRail from "./LeftRail.jsx";
 import Composer from "./Composer.jsx";
 import DocumentMessage from "./DocumentMessage.jsx";
 import AnswerMessage, { StreamPulse } from "./AnswerMessage.jsx";
+import ReportMessage from "./ReportMessage.jsx";
 import RunProgressCard from "./RunProgressCard.jsx";
 import EvidenceDrawer from "./EvidenceDrawer.jsx";
 import Toaster from "./Toaster.jsx";
@@ -138,11 +139,11 @@ export default function ChatWorkspace({ ws }) {
             <div className="chat-surface">
               {showTeach && (
                 <div className="teach" role="note">
-                  <p>Drop .txt or .md files into this chat to get started, or add documents from the rail.</p>
-                  <p>Then ask a question, or turn a task into a plan.</p>
+                  <h2 className="home-title">Upload, wait for ready, then ask</h2>
+                  <p>1. Add up to five .txt or .md files from the rail or drop them here.</p>
+                  <p>2. Ask a quick factual question, or request a cross-document report.</p>
                 </div>
               )}
-              {!showTeach && empty && <p className="stream-hint">Ask a question to start.</p>}
               <ol className="msgs" aria-label="Conversation">
                 {msgs.map(m => (
                   <li key={m.id} className={`msg msg-in msg-${m.kind}`}
@@ -150,6 +151,7 @@ export default function ChatWorkspace({ ws }) {
                     <span className="visually-hidden msg-role">{m.kind === "user" ? "You said" : "DocAI"}</span>
                     <div className="msg-body">
                       {m.kind === "docs" && <DocumentMessage msg={m} />}
+                      {m.kind === "report" && <ReportMessage msg={m} />}
                       {m.kind === "assistant" && (
                         <AnswerMessage
                           msg={m}

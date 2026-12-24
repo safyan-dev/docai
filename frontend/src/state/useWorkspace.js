@@ -364,6 +364,70 @@ export function useWorkspace() {
   const lastSendBody = useRef(null);
   const partial = useRef(false);
 
+  function isReportIntent(message) {
+    return /\b(compare|report|synthesiz|analyze difference|analyse difference)\b/i.test(message);
+  }
+
+  async function doReport(message) {
+    const sessionId = state.sessionId;
+    const reportMsgId = uid();
+    dispatch({ type: "BUSY_SET", value: true });
+    dispatch({
+      type: "MSG_APPENDED",
+      msgs: [
+        { id: uid(), kind: "user", text: message, at: Date.now() },
+        {
+          id: reportMsgId,
+          kind: "report",
+          stages: [],
+          markdown: "",
+          reportId: null,
+          busy: true,
+          error: null,
+          at: Date.now(),
+        },
+      ],
+    });
+    announce("DocAI is writing a report");
+    const ctrl = new AbortController();
+    sendCtrl.current = ctrl;
+    try {
+      const res = await fetch(`/api/sessions/${sessionId}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message, messageId: reportMsgId }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) throw new Error(await readApiError(res));
+      await readSse(res, ev => {
+        if (ev.type === "stage") {
+          patchMsg(reportMsgId, m => ({
+            ...m,
+            stages: [...m.stages, { stage: ev.stage, complete: ev.complete }],
+          }));
+        }
+        if (ev.type === "done") {
+          patchMsg(reportMsgId, m => ({
+            ...m,
+            busy: false,
+            markdown: ev.markdown,
+            reportId: ev.reportId ?? m.reportId,
+          }));
+        }
+        if (ev.type === "error") {
+          patchMsg(reportMsgId, m => ({ ...m, busy: false, error: ev.message }));
+        }
+      });
+    } catch (err) {
+      if (!ctrl.signal.aborted) {
+        patchMsg(reportMsgId, m => ({ ...m, busy: false, error: err?.message ?? String(err) }));
+      }
+    } finally {
+      sendCtrl.current = null;
+      dispatch({ type: "BUSY_SET", value: false });
+    }
+  }
+
   async function doSend(message, documentIds) {
     const sessionId = state.sessionId;
     sending.current = true;
@@ -437,8 +501,8 @@ export function useWorkspace() {
     const documentIds = state.scope.mode === "custom" ? state.scope.ids : undefined;
     // Fast path (spec §7.4): the "Plan a run" toggle changes submit semantics —
     // the text goes to the planner, not the chat. Toggle off = normal question.
-    if (state.planToggle) {
-      await sendPlan(message, documentIds);
+    if (isReportIntent(message)) {
+      await doReport(message);
       return;
     }
     await doSend(message, documentIds);
