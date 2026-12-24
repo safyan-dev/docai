@@ -2,18 +2,7 @@ import { useState } from "react";
 import { CloseIcon, PlusIcon } from "./Icons.jsx";
 import { fmtRelative, middleTruncate } from "./format.js";
 
-// Supporting rail (spec §4.1): Documents (with per-file pipeline status dots,
-// never color alone) + Runs (live/recent, capped 8). The rail is not a drop
-// zone — the Add documents button (multi-file picker) is the keyboard path
-// for M-02. Run rows open the M-05 card by runId (T-36): an existing card in
-// the stream is focused; otherwise one is appended and subscribed.
-// GET /api/runs exposes planId but not the plan goal, so the plan id
-// stands in as the row label (tolerated gap, same as the ReviewView precedent).
-const RUN_STATUS = {
-  pending: "Pending", running: "Running", completed: "Completed",
-  failed: "Failed", cancelled: "Cancelled",
-};
-
+// Supporting rail (spec §4.1): chat list + documents with ingest status.
 export default function LeftRail({
   sessions,
   currentSessionId,
@@ -21,11 +10,9 @@ export default function LeftRail({
   onNewSession,
   docs,
   messages,
-  runs,
   uploadFiles,
   removeDoc,
   inspectDoc,
-  openRun,
 }) {
   return (
     <div className="rail-scroll">
@@ -69,41 +56,12 @@ export default function LeftRail({
         )}
         {docs.map(doc => <DocRow key={doc.id} doc={doc} messages={messages} removeDoc={removeDoc} inspectDoc={inspectDoc} />)}
       </section>
-      {runs.length > 0 && (
-        <section className="rail-sec" aria-label="Runs">
-          <h2 className="rail-head">Runs</h2>
-          <ul className="rail-runs">
-            {runs.map(run => {
-              const cls = run.status === "completed" ? "ready"
-                : run.status === "failed" ? "failed"
-                : run.status === "cancelled" ? "cancelled" : "processing";
-              return (
-                <li key={run.id}>
-                  <button type="button" className="rail-run" title={`Open run ${run.id.slice(0, 8)}`}
-                    onClick={() => openRun(run.id)}>
-                    <span className={`status-dot ${cls}`} aria-hidden="true" />
-                    <span className="status-word">{RUN_STATUS[run.status] ?? run.status}</span>
-                    <span className="rail-run-label" title={run.error ?? undefined}>
-                      {run.planId ? `Plan ${run.planId.slice(0, 8)}` : run.id.slice(0, 8)}
-                    </span>
-                    <span className="rail-run-time">{run.createdAt ? fmtRelative(run.createdAt) : ""}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }
 
 const UPLOAD_STATUS = { queued: "queued", processing: "processing" };
 
-// Per-doc row: name, chunk count, status dot + word. The status comes from
-// the newest M-02 row still in flight for this name; a document in the store
-// is "ready". Row actions: open evidence (chunks) and remove (two-step
-// inline confirm — no modal).
 function DocRow({ doc, messages, removeDoc, inspectDoc }) {
   const [confirming, setConfirming] = useState(false);
 

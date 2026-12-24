@@ -4,7 +4,6 @@ import Composer from "./Composer.jsx";
 import DocumentMessage from "./DocumentMessage.jsx";
 import AnswerMessage, { StreamPulse } from "./AnswerMessage.jsx";
 import ReportMessage from "./ReportMessage.jsx";
-import RunProgressCard from "./RunProgressCard.jsx";
 import EvidenceDrawer from "./EvidenceDrawer.jsx";
 import Toaster from "./Toaster.jsx";
 import Timestamp from "./Timestamp.jsx";
@@ -116,11 +115,9 @@ export default function ChatWorkspace({ ws }) {
                 onNewSession={ws.createNewSession}
                 docs={state.docs}
                 messages={msgs}
-                runs={state.runs}
                 uploadFiles={ws.uploadFiles}
                 removeDoc={ws.removeDoc}
                 inspectDoc={ws.inspectDoc}
-                openRun={ws.openRun}
               />
             </aside>
           )}
@@ -161,15 +158,6 @@ export default function ChatWorkspace({ ws }) {
                         />
                       )}
                       {m.kind === "user" && <p className="user-text">{m.text}</p>}
-                      {m.kind === "run" && (
-                        <RunProgressCard
-                          msg={m}
-                          card={state.runCards[m.runId]}
-                          runCancel={ws.runCancel}
-                          retryRunStream={ws.retryRunStream}
-                          announce={ws.announce}
-                        />
-                      )}
                       {m.kind === "system" && <SystemMessage msg={m} ws={ws} />}
                     </div>
                     <span className="msg-meta"><Timestamp at={m.at} /></span>
@@ -187,10 +175,7 @@ export default function ChatWorkspace({ ws }) {
               send={ws.send}
               stopStream={ws.stopStream}
               busy={state.busy}
-              planning={state.planning}
               uploading={state.uploading}
-              planToggle={state.planToggle}
-              setPlanToggle={ws.setPlanToggle}
               scope={state.scope}
               docs={state.docs}
               toggleScopeDoc={ws.toggleScopeDoc}
@@ -211,22 +196,8 @@ export default function ChatWorkspace({ ws }) {
 }
 
 // M-08 — system / error messages: small, flat, muted, never a card.
-// M-08c names the next action (Try again re-sends the exact failed body);
-// M-08b offers reattachment for runs in flight from a previous visit.
+// M-08c names the next action (Try again re-sends the exact failed body).
 function SystemMessage({ msg, ws }) {
-  if (msg.variant === "restore") {
-    return (
-      <div className="sysmsg">
-        <p>You have a run in progress from a previous visit.</p>
-        {msg.runs.map(run => (
-          <button key={run.id} type="button" className="btn-quiet"
-            onClick={() => ws.reattachRun(run.id)}>
-            Reattach run {run.id.slice(0, 8)}
-          </button>
-        ))}
-      </div>
-    );
-  }
   if (msg.variant === "error") {
     return (
       <div className="sysmsg sysmsg-error">

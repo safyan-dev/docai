@@ -49,7 +49,7 @@ export default function AnswerMessage({ msg, streaming, docs, openEvidence }) {
           {(msg.trace.sources ?? []).map((s, j) => (
             <div className="src" key={j}>
               <b>[{j + 1}] {s.doc}</b> · score {s.score}
-              <p>{s.text}</p>
+              <p>{s.text ?? s.excerpt}</p>
             </div>
           ))}
         </details>
