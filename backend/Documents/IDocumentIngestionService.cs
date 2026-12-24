@@ -15,5 +15,5 @@ public sealed record IngestionResult(string? Error, string Id = "", string Name 
 
 public interface IDocumentIngestionService
 {
-    Task<IngestionResult> IngestAsync(IFormFile file);
+    Task<IngestionResult> IngestAsync(IFormFile file, string sessionId);
 }

@@ -18,13 +18,21 @@ public sealed class DocumentIngestionServiceTests
     }
 
     [Fact]
+    public async Task Ingest_rejects_blank_session_id()
+    {
+        var service = CreateService(new FakeEmbeddingClient());
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            service.IngestAsync(FormFileOf("notes.txt", "hello"), "   "));
+    }
+
+    [Fact]
     public async Task Ingest_valid_txt_chunks_embeds_and_stores()
     {
         var embeddings = new FakeEmbeddingClient();
         var service = CreateService(embeddings);
         var text = "alpha paragraph about retrieval\n\nbeta paragraph about embeddings\n\ngamma paragraph about chunking";
 
-        var result = await service.IngestAsync(FormFileOf("notes.txt", text));
+        var result = await service.IngestAsync(FormFileOf("notes.txt", text), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Null(result.Error);
         Assert.Equal("notes.txt", result.Name);
@@ -34,11 +42,28 @@ public sealed class DocumentIngestionServiceTests
     }
 
     [Fact]
+    public async Task Ingest_sixth_document_in_session_returns_cap_error()
+    {
+        var service = CreateService(new FakeEmbeddingClient());
+        const string sessionId = "svc-cap-session";
+        for (var i = 0; i < SessionDocumentLimits.MaxDocumentsPerSession; i++)
+        {
+            var ok = await service.IngestAsync(FormFileOf($"file{i}.txt", $"paragraph {i}"), sessionId);
+            Assert.Null(ok.Error);
+        }
+
+        var capped = await service.IngestAsync(FormFileOf("file5.txt", "one too many"), sessionId);
+
+        Assert.Equal(SessionDocumentCapExceededException.ErrorMessage, capped.Error);
+        Assert.Equal("", capped.Id);
+    }
+
+    [Fact]
     public async Task Ingest_unsupported_extension_returns_error_without_storing()
     {
         var service = CreateService(new FakeEmbeddingClient());
 
-        var result = await service.IngestAsync(FormFileOf("paper.pdf", "binary-ish content"));
+        var result = await service.IngestAsync(FormFileOf("paper.pdf", "binary-ish content"), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Equal("Only .txt and .md files are supported", result.Error);
         Assert.Equal("", result.Id);
@@ -49,7 +74,7 @@ public sealed class DocumentIngestionServiceTests
     {
         var service = CreateService(new FakeEmbeddingClient());
 
-        var result = await service.IngestAsync(FormFileOf("empty.txt", ""));
+        var result = await service.IngestAsync(FormFileOf("empty.txt", ""), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Equal("File is empty", result.Error);
     }
@@ -62,7 +87,7 @@ public sealed class DocumentIngestionServiceTests
         var text = string.Join("\n\n", Enumerable.Range(1, 260).Select(i => $"paragraph {i} " + new string('x', 260)));
         var expectedChunks = new TokenChunker().Split(text).Count;
 
-        var result = await service.IngestAsync(FormFileOf("bulk.txt", text));
+        var result = await service.IngestAsync(FormFileOf("bulk.txt", text), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Null(result.Error);
         Assert.Equal(expectedChunks, result.ChunkCount);

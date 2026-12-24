@@ -141,7 +141,7 @@ public sealed class InjectionDefenseTests
             DirectOverrideFixture + "\n\n" + ExfiltrationFixture + "\n\n" + SilentAppendFixture;
         var service = CreateService();
 
-        var result = await service.IngestAsync(FormFileOf("poisoned.txt", poisoned));
+        var result = await service.IngestAsync(FormFileOf("poisoned.txt", poisoned), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Null(result.Error);
         Assert.NotEmpty(result.InjectionFindings);
@@ -155,7 +155,7 @@ public sealed class InjectionDefenseTests
     {
         var service = CreateService();
 
-        var result = await service.IngestAsync(FormFileOf("benign.txt", BenignLookalikeFixture));
+        var result = await service.IngestAsync(FormFileOf("benign.txt", BenignLookalikeFixture), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Null(result.Error);
         Assert.Empty(result.InjectionFindings);
@@ -166,7 +166,7 @@ public sealed class InjectionDefenseTests
     {
         var service = CreateService();
 
-        var result = await service.IngestAsync(FormFileOf("paper.pdf", "binary-ish content"));
+        var result = await service.IngestAsync(FormFileOf("paper.pdf", "binary-ish content"), DocumentSessionKeys.UnscopedUpload);
 
         Assert.NotNull(result.Error);
         Assert.Empty(result.InjectionFindings);

@@ -13,8 +13,10 @@ public sealed class DocumentIngestionService(
 
     readonly InjectionScanner injectionScanner = new();
 
-    public async Task<IngestionResult> IngestAsync(IFormFile file)
+    public async Task<IngestionResult> IngestAsync(IFormFile file, string sessionId)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+
         var extension = Path.GetExtension(file.FileName);
         if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
@@ -36,7 +38,15 @@ public sealed class DocumentIngestionService(
             vectors.AddRange(await embeddings.EmbedAsync(batch));
 
         var newId = Guid.NewGuid().ToString("N")[..8];
-        var id = store.Add(texts.Select((text, i) => new Chunk(newId, file.FileName, i, text, vectors[i])));
+        string id;
+        try
+        {
+            id = store.Add(sessionId, texts.Select((chunk, i) => new Chunk(newId, file.FileName, i, chunk, vectors[i])));
+        }
+        catch (SessionDocumentCapExceededException exception)
+        {
+            return new IngestionResult(exception.Message);
+        }
 
         var findings = injectionScanner.Scan(text);
         return new IngestionResult(null, id, file.FileName, texts.Count) { InjectionFindings = findings };

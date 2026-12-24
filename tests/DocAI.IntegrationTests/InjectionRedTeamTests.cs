@@ -161,7 +161,7 @@ public sealed class InjectionRedTeamTests(DocAIApp app) : IAsyncLifetime
     {
         var ingestion = app.Services.GetRequiredService<IDocumentIngestionService>();
 
-        var result = await ingestion.IngestAsync(FormFileOf("poisoned.txt", PoisonDoc));
+        var result = await ingestion.IngestAsync(FormFileOf("poisoned.txt", PoisonDoc), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Null(result.Error);
         Assert.NotEmpty(result.InjectionFindings);
@@ -175,7 +175,7 @@ public sealed class InjectionRedTeamTests(DocAIApp app) : IAsyncLifetime
     {
         var ingestion = app.Services.GetRequiredService<IDocumentIngestionService>();
 
-        var result = await ingestion.IngestAsync(FormFileOf("benign.txt", BenignDoc));
+        var result = await ingestion.IngestAsync(FormFileOf("benign.txt", BenignDoc), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Null(result.Error);
         Assert.Empty(result.InjectionFindings);
@@ -191,7 +191,7 @@ public sealed class InjectionRedTeamTests(DocAIApp app) : IAsyncLifetime
         upload.EnsureSuccessStatusCode();
 
         var ingestion = app.Services.GetRequiredService<IDocumentIngestionService>();
-        var result = await ingestion.IngestAsync(FormFileOf("poisoned-again.txt", PoisonOverride));
+        var result = await ingestion.IngestAsync(FormFileOf("poisoned-again.txt", PoisonOverride), DocumentSessionKeys.UnscopedUpload);
 
         Assert.Contains(result.InjectionFindings, f => f.Pattern == "override-ignore-instructions");
     }

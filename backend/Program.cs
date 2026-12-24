@@ -69,7 +69,11 @@ app.MapPost("/api/docs", async (HttpRequest req, IDocumentIngestionService inges
     var file = form.Files.FirstOrDefault();
     if (file is null) return Results.BadRequest("No file");
 
-    var result = await ingestion.IngestAsync(file);
+    var sessionId = form["sessionId"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(sessionId))
+        sessionId = DocumentSessionKeys.UnscopedUpload;
+
+    var result = await ingestion.IngestAsync(file, sessionId);
     if (result.Error is not null) return Results.BadRequest(result.Error);
 
     return Results.Ok(new { id = result.Id, name = result.Name, chunks = result.ChunkCount });

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using DocAI.Contracts;
+using DocAI.Documents;
 using DocAI.Llm;
 using DocAI.Search;
 
@@ -28,16 +29,22 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
     public Task InitializeAsync() => app.ResetAsync();
     public Task DisposeAsync() => Task.CompletedTask;
 
-    static MultipartFormDataContent FormFileContent(string fileName, string content, string contentType = "text/plain")
+    static MultipartFormDataContent FormFileContent(
+        string fileName,
+        string content,
+        string contentType = "text/plain",
+        string? sessionId = null)
     {
         var form = new MultipartFormDataContent();
         form.Add(new StringContent(content, Encoding.UTF8, contentType), "file", fileName);
+        if (sessionId is not null)
+            form.Add(new StringContent(sessionId), "sessionId");
         return form;
     }
 
-    async Task<UploadResult> UploadAsync(string fileName, string content)
+    async Task<UploadResult> UploadAsync(string fileName, string content, string? sessionId = null)
     {
-        var response = await app.Client.PostAsync("/api/docs", FormFileContent(fileName, content));
+        var response = await app.Client.PostAsync("/api/docs", FormFileContent(fileName, content, sessionId: sessionId));
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<UploadResult>();
         Assert.NotNull(result);
@@ -147,6 +154,22 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
         var delete = await app.Client.DeleteAsync("/api/docs/doesnotexist");
 
         Assert.Equal(HttpStatusCode.NotFound, delete.StatusCode);
+    }
+
+    [Fact]
+    public async Task Upload_sixth_document_in_session_returns_400()
+    {
+        const string sessionId = "upload-cap-session";
+        for (var i = 0; i < SessionDocumentLimits.MaxDocumentsPerSession; i++)
+            await UploadAsync($"cap{i}.txt", $"paragraph {i} about ingest caps", sessionId);
+
+        var response = await app.Client.PostAsync(
+            "/api/docs",
+            FormFileContent("cap5.txt", "paragraph five should be rejected", sessionId: sessionId));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var message = await response.Content.ReadAsStringAsync();
+        Assert.Contains(SessionDocumentCapExceededException.ErrorMessage, message);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using DocAI.Contracts;
 using DocAI.Documents;
+using DocAI.Search;
 using Xunit;
 
 namespace DocAI.UnitTests;

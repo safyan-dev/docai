@@ -5,9 +5,11 @@ namespace DocAI.Search;
 /// <summary>Document CRUD: upload, list, inspect and remove documents.</summary>
 public interface IDocumentRepository
 {
-    string Add(IEnumerable<Chunk> chunks);
+    string Add(string sessionId, IEnumerable<Chunk> chunks);
 
     IReadOnlyList<DocumentInfo> GetDocuments();
+
+    IReadOnlyList<DocumentInfo> GetDocuments(string sessionId);
 
     DocumentChunks? GetChunks(string docId);
 

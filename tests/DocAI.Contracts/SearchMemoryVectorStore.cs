@@ -5,33 +5,55 @@ namespace DocAI.Contracts;
 
 /// <summary>
 /// In-memory <see cref="IVectorStore"/> fake mirroring EfVectorStore semantics:
-/// documents are keyed by name (re-adding a name replaces its chunks and refreshes
-/// UploadedAt), and Search ranks all stored chunks by cosine similarity.
+/// documents are keyed by session + name, capped per session, and Search ranks stored chunks.
 /// </summary>
 public sealed class SearchMemoryVectorStore : IVectorStore
 {
-    sealed class StoredDocument(DocumentInfo info)
+    sealed class StoredDocument(string sessionId, DocumentInfo info)
     {
+        public string SessionId = sessionId;
         public DocumentInfo Info = info;
         public List<Chunk> Chunks = [];
     }
 
     readonly List<StoredDocument> documents = [];
 
-    public string Add(IEnumerable<Chunk> chunks)
+    public string Add(string sessionId, IEnumerable<Chunk> chunks)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         var items = chunks.ToList();
         if (items.Count == 0) return "";
 
         var name = items[0].DocName;
-        documents.RemoveAll(doc => doc.Info.Name == name);
+        var existing = documents.Find(doc => doc.SessionId == sessionId && doc.Info.Name == name);
+        if (existing is null)
+        {
+            var existingCount = documents.Count(doc => doc.SessionId == sessionId);
+            if (existingCount >= SessionDocumentLimits.MaxDocumentsPerSession)
+                throw new SessionDocumentCapExceededException(sessionId);
+        }
+        else
+        {
+            documents.Remove(existing);
+        }
+
         var info = new DocumentInfo(items[0].DocId, name, items.Count, DateTime.UtcNow);
-        documents.Add(new StoredDocument(info) { Chunks = items });
+        documents.Add(new StoredDocument(sessionId, info) { Chunks = items });
         return info.Id;
     }
 
     public IReadOnlyList<DocumentInfo> GetDocuments() =>
         documents.OrderByDescending(doc => doc.Info.UploadedAt).Select(doc => doc.Info).ToList();
+
+    public IReadOnlyList<DocumentInfo> GetDocuments(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        return documents
+            .Where(doc => doc.SessionId == sessionId)
+            .OrderByDescending(doc => doc.Info.UploadedAt)
+            .Select(doc => doc.Info)
+            .ToList();
+    }
 
     public DocumentChunks? GetChunks(string docId)
     {

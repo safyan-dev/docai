@@ -8,8 +8,9 @@ namespace DocAI.Search;
 
 public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : IVectorStore
 {
-    public string Add(IEnumerable<Chunk> chunks)
+    public string Add(string sessionId, IEnumerable<Chunk> chunks)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         var items = chunks.ToList();
         if (items.Count == 0) return "";
 
@@ -18,14 +19,20 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
 
         var name = items[0].DocName;
         var now = DateTime.UtcNow;
-        EnsureUploadSession(db);
-        var document = db.Documents.FirstOrDefault(existing => existing.Name == name);
+        EnsureSession(db, sessionId);
+
+        var document = db.Documents.FirstOrDefault(existing =>
+            existing.SessionId == sessionId && existing.Name == name);
         if (document is null)
         {
+            var documentCount = db.Documents.Count(existing => existing.SessionId == sessionId);
+            if (documentCount >= SessionDocumentLimits.MaxDocumentsPerSession)
+                throw new SessionDocumentCapExceededException(sessionId);
+
             document = new DocumentEntity
             {
                 Id = items[0].DocId,
-                SessionId = DocumentSessionKeys.UnscopedUpload,
+                SessionId = sessionId,
                 Name = name,
                 Status = IngestStatus.Ready,
                 StatusUpdatedAt = now,
@@ -56,18 +63,12 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
         return document.Id;
     }
 
-    public IReadOnlyList<DocumentInfo> GetDocuments()
+    public IReadOnlyList<DocumentInfo> GetDocuments() => QueryDocuments(query: db => db.Documents);
+
+    public IReadOnlyList<DocumentInfo> GetDocuments(string sessionId)
     {
-        using var db = dbFactory.CreateDbContext();
-        return db.Documents
-            .AsNoTracking()
-            .OrderByDescending(document => document.UploadedAt)
-            .Select(document => new DocumentInfo(
-                document.Id,
-                document.Name,
-                document.Chunks.Count,
-                document.UploadedAt))
-            .ToList();
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        return QueryDocuments(query: db => db.Documents.Where(document => document.SessionId == sessionId));
     }
 
     public DocumentChunks? GetChunks(string docId)
@@ -132,15 +133,28 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
             .ToList();
     }
 
-    static void EnsureUploadSession(RagDbContext db)
+    IReadOnlyList<DocumentInfo> QueryDocuments(Func<RagDbContext, IQueryable<DocumentEntity>> query)
     {
-        var id = DocumentSessionKeys.UnscopedUpload;
-        if (db.ChatSessions.Any(session => session.Id == id)) return;
+        using var db = dbFactory.CreateDbContext();
+        return query(db)
+            .AsNoTracking()
+            .OrderByDescending(document => document.UploadedAt)
+            .Select(document => new DocumentInfo(
+                document.Id,
+                document.Name,
+                document.Chunks.Count,
+                document.UploadedAt))
+            .ToList();
+    }
+
+    static void EnsureSession(RagDbContext db, string sessionId)
+    {
+        if (db.ChatSessions.Any(session => session.Id == sessionId)) return;
 
         db.ChatSessions.Add(new ChatSessionEntity
         {
-            Id = id,
-            Summary = "Legacy unscoped uploads",
+            Id = sessionId,
+            Summary = "",
             CreatedAt = DateTime.UtcNow
         });
         db.SaveChanges();

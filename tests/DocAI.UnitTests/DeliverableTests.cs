@@ -218,9 +218,11 @@ sealed class FakeDeliverableStore : IDeliverableStore
 
 sealed class FakeDocumentRepository(DocumentChunks doc) : IDocumentRepository
 {
-    public string Add(IEnumerable<Chunk> chunks) => throw new NotSupportedException();
+    public string Add(string sessionId, IEnumerable<Chunk> chunks) => throw new NotSupportedException();
 
     public IReadOnlyList<DocumentInfo> GetDocuments() => [new DocumentInfo(doc.Id, doc.Name, doc.Chunks.Count)];
+
+    public IReadOnlyList<DocumentInfo> GetDocuments(string sessionId) => GetDocuments();
 
     public DocumentChunks? GetChunks(string docId) => doc.Id == docId ? doc : null;
 
