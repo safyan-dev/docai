@@ -55,7 +55,7 @@ public static class ServiceCollectionExtensions
         services.AddTransient<IConversationCompactor, LlmConversationCompactor>();
         services.AddSingleton<IIntentClassifier, RulesIntentClassifier>();
         services.AddSingleton<NullReportStages>();
-        services.AddSingleton<IReportWorkerStage>(sp => sp.GetRequiredService<NullReportStages>());
+        services.AddSingleton<IReportWorkerStage, ReportDocumentWorker>();
         services.AddSingleton<IReportVerifierStage>(sp => sp.GetRequiredService<NullReportStages>());
         services.AddSingleton<IReportWriterStage>(sp => sp.GetRequiredService<NullReportStages>());
         services.AddTransient<IReportPipeline, ReportPipeline>();
