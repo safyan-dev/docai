@@ -14,4 +14,6 @@ public interface IDocumentRepository
     DocumentChunks? GetChunks(string docId);
 
     void Remove(string docId);
+
+    IReadOnlyList<string> GetReadyDocumentIds(string sessionId);
 }

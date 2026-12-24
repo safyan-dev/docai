@@ -18,6 +18,7 @@ public sealed class ScopedRetrievalTests(DocAIApp app) : IAsyncLifetime
 {
     const string DocA = "a06doc1";
     const string DocB = "b06doc1";
+    const string SeedSession = "scoped-retrieval-session";
 
     public async Task InitializeAsync()
     {
@@ -27,12 +28,12 @@ public sealed class ScopedRetrievalTests(DocAIApp app) : IAsyncLifetime
         app.FakeEmbeddings.Vectors["find beta"] = [0f, 1f, 0f];
 
         var store = app.Services.GetRequiredService<IVectorStore>();
-        store.Add(
+        store.Add(SeedSession,
         [
             new Chunk(DocA, "alpha.txt", 0, "alpha text one", [1f, 0f, 0f]),
             new Chunk(DocA, "alpha.txt", 1, "alpha text two", [0.9f, 0.1f, 0f]),
         ]);
-        store.Add(
+        store.Add(SeedSession,
         [
             new Chunk(DocB, "beta.md", 0, "beta text one", [0f, 1f, 0f]),
         ]);
@@ -90,7 +91,7 @@ public sealed class ScopedRetrievalTests(DocAIApp app) : IAsyncLifetime
         var retriever = new DocumentRetriever(app.FakeEmbeddings, Store());
         var callsBefore = app.FakeEmbeddings.EmbedCallCount;
 
-        var result = await retriever.RetrieveAsync("find alpha", documentIds: [DocA]);
+        var result = await retriever.RetrieveAsync(SeedSession, "find alpha", documentIds: [DocA]);
 
         Assert.Contains("alpha text one", result.Context);
         Assert.Contains("alpha text two", result.Context);
@@ -106,7 +107,7 @@ public sealed class ScopedRetrievalTests(DocAIApp app) : IAsyncLifetime
 
         var response = await client.PostAsJsonAsync("/api/chat", new
         {
-            sessionId = "s-scoped",
+            sessionId = SeedSession,
             message = "find alpha",
             documentIds = new[] { DocA },
         });
@@ -132,7 +133,7 @@ public sealed class ScopedRetrievalTests(DocAIApp app) : IAsyncLifetime
 
         var chatResponse = await client.PostAsJsonAsync("/api/chat", new
         {
-            sessionId = "s-unscoped",
+            sessionId = SeedSession,
             message = "find alpha",
         });
         chatResponse.EnsureSuccessStatusCode();

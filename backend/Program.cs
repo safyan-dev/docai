@@ -79,8 +79,11 @@ app.MapPost("/api/docs", async (HttpRequest req, IDocumentIngestionService inges
     return Results.Ok(new { id = result.Id, name = result.Name, chunks = result.ChunkCount });
 });
 
-app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pipeline, CancellationToken ct) =>
+app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pipeline, IIntentClassifier classifier, CancellationToken ct) =>
 {
+    if (classifier.Classify(body.Message) == ChatIntent.Report)
+        return Results.Conflict(new { intent = "report" });
+
     res.ContentType = "text/event-stream";
     try
     {
@@ -94,6 +97,8 @@ app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pip
     {
         await res.WriteAsync($"data: {JsonSerializer.Serialize(new { type = "error", message = e.Message }, json)}\n\n", ct);
     }
+
+    return Results.Empty;
 });
 
 app.MapGet("/api/runs/{runId}/events", async (string runId, HttpResponse res, EventHub hub, CancellationToken ct) =>

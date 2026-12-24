@@ -39,7 +39,8 @@ public sealed class CitationExtractionTests
 
 public sealed class PostConditionTests
 {
-    static SourceReference Source(string text, double score = 0.9) => new("sample-faq.md", score, text);
+    static SourceReference Source(string text, double score = 0.9) =>
+        new("faq-doc", 0, "sample-faq.md", score, text);
 
     [Fact]
     public void All_citations_within_source_range_resolve()
@@ -421,7 +422,8 @@ public sealed class GoldenSetFileTests
 
 public sealed class RankComputationTests
 {
-    static SourceReference Source(string text, double score = 0.9) => new("sample-faq.md", score, text);
+    static SourceReference Source(string text, double score = 0.9) =>
+        new("faq-doc", 0, "sample-faq.md", score, text);
 
     [Fact]
     public void Best_rank_is_first_source_matching_any_expected_keywords()

@@ -35,12 +35,12 @@ public sealed class RagPipelineEventTests
     static SearchMemoryVectorStore CreateVectorStore()
     {
         var store = new SearchMemoryVectorStore();
-        store.Add(
+        store.Add(SessionId,
         [
             new Chunk("doc1", "Doc One", 0, "alpha chunk", [1f, 0f]),
             new Chunk("doc1", "Doc One", 1, "alpha beta chunk", [0.9f, 0.1f]),
         ]);
-        store.Add(
+        store.Add(SessionId,
         [
             new Chunk("doc2", "Doc Two", 0, "unrelated chunk", [0f, 1f]),
         ]);
@@ -130,7 +130,7 @@ public sealed class RagPipelineEventTests
     {
         var (pipeline, _, embeddings, store, _) = Build();
 
-        var expected = store.Search(embeddings.DefaultVector);
+        var expected = store.Search(embeddings.DefaultVector, documentIds: store.GetReadyDocumentIds(SessionId));
         var events = await CollectAsync(pipeline);
         var trace = Assert.IsType<TraceEvent>(events[0]);
 

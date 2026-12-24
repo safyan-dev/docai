@@ -39,6 +39,7 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient<IChatClient, OpenAiCompatibleChatClient>();
         services.AddHttpClient<IEmbeddingClient, OpenAiCompatibleEmbeddingClient>();
 
+        services.AddSingleton<InjectionScanner>();
         services.AddSingleton<ITextChunker, TokenChunker>();
         services.AddSingleton<IVectorStore, EfVectorStore>();
         services.AddSingleton<ISessionDocumentIngestStore>(sp =>
@@ -52,6 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPromptBuilder>(new GuardedPromptBuilder(new RagPromptBuilder()));
 
         services.AddTransient<IConversationCompactor, LlmConversationCompactor>();
+        services.AddSingleton<IIntentClassifier, RulesIntentClassifier>();
         services.AddTransient<IRetriever, DocumentRetriever>();
         services.AddTransient<IRagPipeline, RagPipeline>();
 

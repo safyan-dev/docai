@@ -103,6 +103,17 @@ public sealed class EfVectorStore(IDbContextFactory<RagDbContext> dbFactory) : I
         db.SaveChanges();
     }
 
+    public IReadOnlyList<string> GetReadyDocumentIds(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        using var db = dbFactory.CreateDbContext();
+        return db.Documents
+            .AsNoTracking()
+            .Where(document => document.SessionId == sessionId && document.Status == IngestStatus.Ready)
+            .Select(document => document.Id)
+            .ToList();
+    }
+
     public IReadOnlyList<RetrievedChunk> Search(float[] query, int k = 4, IReadOnlyCollection<string>? documentIds = null)
     {
         using var db = dbFactory.CreateDbContext();

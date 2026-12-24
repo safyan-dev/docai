@@ -25,7 +25,7 @@ public sealed class RagPipeline(
         var session = sessions.Get(sessionId);
 
         // 1) RETRIEVE
-        var retrieval = await retriever.RetrieveAsync(question, cancellationToken, documentIds);
+        var retrieval = await retriever.RetrieveAsync(sessionId, question, cancellationToken, documentIds);
         var retrievalMs = stopwatch.ElapsedMilliseconds;
 
         // 2) ASSEMBLE PROMPT
@@ -44,7 +44,12 @@ public sealed class RagPipeline(
             session.TurnCount,
             session.Summary != "",
             retrieval.Sources
-                .Select(hit => new SourceReference(hit.Chunk.DocName, Math.Round(hit.Score, 3), hit.Chunk.Text))
+                .Select(hit => new SourceReference(
+                    hit.Chunk.DocId,
+                    hit.Chunk.ChunkIndex,
+                    hit.Chunk.DocName,
+                    Math.Round(hit.Score, 3),
+                    hit.Chunk.Text))
                 .ToList());
 
         // 3) GENERATE (stream)

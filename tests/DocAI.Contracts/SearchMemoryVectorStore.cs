@@ -74,6 +74,15 @@ public sealed class SearchMemoryVectorStore : IVectorStore, ISessionDocumentInge
 
     public void Remove(string docId) => documents.RemoveAll(doc => doc.Info.Id == docId);
 
+    public IReadOnlyList<string> GetReadyDocumentIds(string sessionId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        return documents
+            .Where(doc => doc.SessionId == sessionId && doc.Status == IngestStatus.Ready)
+            .Select(doc => doc.Info.Id)
+            .ToList();
+    }
+
     public string BeginIngest(string sessionId, string fileName)
     {
         var existing = documents.Find(doc => doc.SessionId == sessionId && doc.Info.Name == fileName);
