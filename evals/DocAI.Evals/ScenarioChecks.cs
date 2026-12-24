@@ -4,12 +4,6 @@ using DocAI.Orchestration;
 
 namespace DocAI.Evals;
 
-/// <summary>Minimal view of GET /api/runs/{id} for the pure process checks.</summary>
-public sealed record ScenarioRunView(string Status, string? Error, IReadOnlyList<ScenarioExecutionView> Executions);
-
-/// <summary>Minimal view of one execution row of GET /api/runs/{id}.</summary>
-public sealed record ScenarioExecutionView(string StepId, string Status);
-
 /// <summary>
 /// T-32: deterministic structural checks over a showcase deliverable. Pure functions —
 /// no I/O, no LLM. Unit-tested in tests/DocAI.UnitTests/ScenarioChecksTests.cs.
@@ -237,67 +231,6 @@ public static partial class ScenarioChecks
             : CheckResult.Fail(
                 $"verification counts do not add up: {verification.Verified} verified + " +
                 $"{verification.Unverified} unverified + {verification.Conflicting} conflicting != {verification.Total} total");
-
-    /// <summary>
-    /// Process gate over a run's SSE event stream (T-30/FR-07 style): strictly increasing
-    /// sequences, exactly one run.started, at least one step started + produced output,
-    /// no run.failed / run.cancelled, and the deliverable event after run.completed.
-    /// step.retrying events are tolerated anywhere after the first step.
-    /// </summary>
-    public static CheckResult EventsWellOrdered(IReadOnlyList<(long Sequence, string Type)> events)
-    {
-        var real = events.Where(@event => @event.Type != "snapshot.complete").ToList();
-        if (real.Count == 0)
-            return CheckResult.Fail("no run events were captured");
-
-        for (var i = 1; i < real.Count; i++)
-        {
-            if (real[i].Sequence <= real[i - 1].Sequence)
-                return CheckResult.Fail($"event sequence not strictly increasing at {real[i].Type} (seq {real[i].Sequence} after {real[i - 1].Sequence})");
-        }
-
-        var types = real.Select(@event => @event.Type).ToList();
-        if (types.Count(type => type == "run.started") != 1)
-            return CheckResult.Fail($"expected exactly one run.started event, found {types.Count(type => type == "run.started")}");
-        if (types.Contains("run.failed"))
-            return CheckResult.Fail("run.failed event observed");
-        if (types.Contains("run.cancelled"))
-            return CheckResult.Fail("run.cancelled event observed");
-        if (!types.Contains("step.started") || !types.Contains("step.output"))
-            return CheckResult.Fail("run produced no completed step (step.started/step.output missing)");
-
-        var completedIndex = types.IndexOf("run.completed");
-        var deliverableIndex = types.IndexOf("deliverable");
-        if (completedIndex < 0)
-            return CheckResult.Fail("run never completed (no run.completed event)");
-        if (deliverableIndex < 0)
-            return CheckResult.Fail("no deliverable event after completion");
-        if (deliverableIndex < completedIndex)
-            return CheckResult.Fail("deliverable event precedes run.completed");
-
-        return CheckResult.Ok();
-    }
-
-    /// <summary>Process gates (FR-08.3): run completed cleanly, at least one step per plan, all steps succeeded.</summary>
-    public static IReadOnlyList<CheckResult> ProcessChecks(ScenarioRunView run)
-    {
-        var checks = new List<CheckResult>
-        {
-            run.Status == "completed"
-                ? CheckResult.Ok()
-                : CheckResult.Fail($"run did not complete (status: {run.Status}, error: {run.Error ?? "none"})"),
-            run.Executions.Count > 0
-                ? CheckResult.Ok()
-                : CheckResult.Fail("plan executed 0 steps"),
-        };
-
-        var notSucceeded = run.Executions.Where(execution => execution.Status != "succeeded").ToList();
-        checks.Add(notSucceeded.Count == 0
-            ? CheckResult.Ok()
-            : CheckResult.Fail($"steps did not all succeed: {string.Join(", ", notSucceeded.Select(execution => $"{execution.StepId}: {execution.Status}"))}"));
-
-        return checks;
-    }
 
     /// <summary>One conflicting claim block: the "(conflicting)" claim line plus its following evidence quote bullets.</summary>
     static IEnumerable<string> ConflictingBlocks(string content)

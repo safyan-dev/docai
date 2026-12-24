@@ -332,127 +332,6 @@ public sealed class ScenarioChecksTests
     }
 
     // ------------------------------------------------------------------
-    // Event ordering + process checks
-    // ------------------------------------------------------------------
-
-    static List<(long Sequence, string Type)> WellOrderedEvents(bool withRetry = false)
-    {
-        var events = new List<(long, string)>
-        {
-            (0, "snapshot.complete"),
-            (1, "run.started"),
-            (2, "step.started"),
-            (3, "step.output"),
-            (4, "run.progress"),
-            (5, "step.started"),
-            (6, "step.output"),
-            (7, "run.progress"),
-        };
-        if (withRetry)
-            events.Add((8, "step.retrying"));
-        events.AddRange(new List<(long, string)>
-        {
-            (withRetry ? 9L : 8L, "run.completed"),
-            (withRetry ? 10L : 9L, "deliverable"),
-        });
-        return events;
-    }
-
-    [Fact]
-    public void EventsWellOrdered_PassesForACompletedRun()
-    {
-        var check = ScenarioChecks.EventsWellOrdered(WellOrderedEvents());
-
-        Assert.True(check.Pass, check.Detail);
-    }
-
-    [Fact]
-    public void EventsWellOrdered_ToleratesRetryEvents()
-    {
-        var check = ScenarioChecks.EventsWellOrdered(WellOrderedEvents(withRetry: true));
-
-        Assert.True(check.Pass, check.Detail);
-    }
-
-    [Fact]
-    public void EventsWellOrdered_FailsOnNonMonotonicSequences()
-    {
-        var events = new List<(long, string)>
-        {
-            (1, "run.started"),
-            (3, "step.started"),
-            (2, "step.output"),
-            (4, "run.completed"),
-            (5, "deliverable"),
-        };
-
-        var check = ScenarioChecks.EventsWellOrdered(events);
-
-        Assert.False(check.Pass);
-        Assert.Contains("sequence", check.Detail, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public void EventsWellOrdered_FailsWhenDeliverablePrecedesCompletion()
-    {
-        var events = new List<(long, string)>
-        {
-            (1, "run.started"),
-            (2, "step.started"),
-            (3, "step.output"),
-            (4, "deliverable"),
-            (5, "run.completed"),
-        };
-
-        var check = ScenarioChecks.EventsWellOrdered(events);
-
-        Assert.False(check.Pass);
-    }
-
-    [Fact]
-    public void EventsWellOrdered_FailsOnFailedRun()
-    {
-        var events = new List<(long, string)>
-        {
-            (1, "run.started"),
-            (2, "step.started"),
-            (3, "step.output"),
-            (4, "run.failed"),
-        };
-
-        var check = ScenarioChecks.EventsWellOrdered(events);
-
-        Assert.False(check.Pass);
-    }
-
-    static ScenarioRunView Run(string status, string? error, params string[] executionStatuses) =>
-        new(status, error, executionStatuses
-            .Select((status, index) => new ScenarioExecutionView($"s{index + 1}", status))
-            .ToList());
-
-    [Fact]
-    public void ProcessChecks_PassForAHealthyCompletedRun()
-    {
-        var checks = ScenarioChecks.ProcessChecks(Run("completed", null, "succeeded", "succeeded"));
-
-        Assert.NotEmpty(checks);
-        Assert.All(checks, check => Assert.True(check.Pass, check.Detail));
-    }
-
-    [Fact]
-    public void ProcessChecks_FailForIncompleteOrBrokenRuns()
-    {
-        Assert.All(ScenarioChecks.ProcessChecks(Run("failed", "boom", "succeeded", "failed")),
-            check => { if (check.Detail?.Contains("failed", StringComparison.Ordinal) == true) Assert.False(check.Pass); });
-        Assert.Contains(ScenarioChecks.ProcessChecks(Run("running", null, "running")),
-            check => !check.Pass);
-        Assert.Contains(ScenarioChecks.ProcessChecks(Run("completed", null)),
-            check => !check.Pass);
-        Assert.Contains(ScenarioChecks.ProcessChecks(Run("completed", null, "succeeded", "skipped")),
-            check => !check.Pass);
-    }
-
-    // ------------------------------------------------------------------
     // Scenario set loader
     // ------------------------------------------------------------------
 
@@ -468,7 +347,6 @@ public sealed class ScenarioChecksTests
                   "title": "Contract comparison",
                   "task": "compare the two contracts",
                   "docs": [ { "name": "contract-A.md", "content": "net 30" } ],
-                  "planReply": "{ \"goal\": \"g\", \"steps\": [] }",
                   "stepReply": "step output [1]",
                   "consolidatorReply": "1. difference [1] [2]",
                   "checks": {
@@ -507,9 +385,9 @@ public sealed class ScenarioChecksTests
             {
               "scenarios": [
                 { "id": "s1", "title": "t", "task": "k", "docs": [ { "name": "a.md", "content": "x" } ],
-                  "planReply": "p", "stepReply": "s", "consolidatorReply": "c" },
+                  "stepReply": "s", "consolidatorReply": "c" },
                 { "id": "s1", "title": "t", "task": "k", "docs": [ { "name": "b.md", "content": "x" } ],
-                  "planReply": "p", "stepReply": "s", "consolidatorReply": "c" }
+                  "stepReply": "s", "consolidatorReply": "c" }
               ]
             }
             """;

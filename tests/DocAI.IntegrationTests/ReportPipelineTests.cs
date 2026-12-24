@@ -33,7 +33,7 @@ public sealed class ReportPipelineTests(DocAIApp app) : IAsyncLifetime
 
         var sse = await reportResponse.Content.ReadAsStringAsync();
         Assert.Contains("\"type\":\"stage\"", sse, StringComparison.Ordinal);
-        Assert.DoesNotContain("/api/tasks", sse, StringComparison.Ordinal);
+        Assert.Contains("\"type\":\"done\"", sse, StringComparison.Ordinal);
 
         var done = ParseEvents(sse).Last(row => row.GetProperty("type").GetString() == "done");
         var reportId = done.GetProperty("reportId").GetString();

@@ -35,8 +35,8 @@ public sealed record ScenarioRunResult(
 /// Modes mirror T-30's EvalRunner:
 ///   - offline: LLM surface faked (ScenarioChatClient / FakeEmbeddingClient + lexical
 ///     hashing embeddings). The canned replies are realistic reports; they still flow
-///     through the real Planner/StepRunner/DeliverableBuilder/CitationVerifier pipeline,
-///     so the checks validate the loop's structure, not model quality.
+///     through ReportPipeline, DeliverableBuilder, and CitationVerifier so the checks
+///     validate report structure, not model quality.
 ///   - live: real Gemini via the backend's OpenAI-compatible clients (manual/nightly lane).
 /// Exit codes: 0 = all scenarios pass, 1 = failing scenario or baseline regression, 2 = environment error.
 /// </summary>

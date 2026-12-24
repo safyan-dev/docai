@@ -18,15 +18,13 @@ public sealed record ScenarioChecksConfig(
     bool RequireAllCited = false);
 
 /// <summary>
-/// One showcase scenario: the delegation task, its inline document set, the canned
-/// offline replies (plan / step / consolidator) and the structural check configuration.
+/// One showcase scenario: V1 report task, inline documents, offline LLM stubs, and checks.
 /// </summary>
 public sealed record ScenarioCase(
     string Id,
     string Title,
     string Task,
     ScenarioDoc[] Docs,
-    string PlanReply,
     string StepReply,
     string ConsolidatorReply,
     ScenarioChecksConfig Checks);
@@ -44,7 +42,6 @@ public static class ScenarioSetFile
         string? Title,
         string? Task,
         List<ScenarioDocDto>? Docs,
-        string? PlanReply,
         string? StepReply,
         string? ConsolidatorReply,
         ScenarioChecksDto? Checks);
@@ -101,7 +98,6 @@ public static class ScenarioSetFile
             if (docs.Select(doc => doc.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != docs.Length)
                 throw new InvalidDataException($"scenario '{id}' has duplicate document names");
 
-            var planReply = scenarioDto.PlanReply ?? throw new InvalidDataException($"scenario '{id}' is missing 'planReply'");
             var stepReply = scenarioDto.StepReply ?? throw new InvalidDataException($"scenario '{id}' is missing 'stepReply'");
             var consolidatorReply = scenarioDto.ConsolidatorReply
                 ?? throw new InvalidDataException($"scenario '{id}' is missing 'consolidatorReply'");
@@ -125,7 +121,7 @@ public static class ScenarioSetFile
             if (checks.MinFindings < 0)
                 throw new InvalidDataException($"scenario '{id}' has an invalid minFindings {checks.MinFindings}");
 
-            return new ScenarioCase(id, title, task, docs, planReply, stepReply, consolidatorReply, checks);
+            return new ScenarioCase(id, title, task, docs, stepReply, consolidatorReply, checks);
         }).ToArray();
 
         return new ScenarioSet(dto.Name ?? "scenarios", scenarios);
