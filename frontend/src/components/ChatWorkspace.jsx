@@ -109,6 +109,10 @@ export default function ChatWorkspace({ ws }) {
           {state.railOpen && (
             <aside id="rail" className="rail">
               <LeftRail
+                sessions={state.sessions}
+                currentSessionId={state.sessionId}
+                onSelectSession={ws.selectSession}
+                onNewSession={ws.createNewSession}
                 docs={state.docs}
                 messages={msgs}
                 runs={state.runs}

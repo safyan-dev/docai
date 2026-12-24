@@ -14,9 +14,44 @@ const RUN_STATUS = {
   failed: "Failed", cancelled: "Cancelled",
 };
 
-export default function LeftRail({ docs, messages, runs, uploadFiles, removeDoc, inspectDoc, openRun }) {
+export default function LeftRail({
+  sessions,
+  currentSessionId,
+  onSelectSession,
+  onNewSession,
+  docs,
+  messages,
+  runs,
+  uploadFiles,
+  removeDoc,
+  inspectDoc,
+  openRun,
+}) {
   return (
     <div className="rail-scroll">
+      <section className="rail-sec" aria-label="Chats">
+        <h2 className="rail-head">Chats</h2>
+        <button type="button" className="rail-upload" onClick={onNewSession}>
+          <PlusIcon />
+          New chat
+        </button>
+        <ul className="rail-runs">
+          {sessions.map(session => (
+            <li key={session.id}>
+              <button
+                type="button"
+                className={"rail-run" + (session.id === currentSessionId ? " active" : "")}
+                onClick={() => onSelectSession(session.id)}
+              >
+                <span className="rail-run-label">
+                  {session.summary?.trim() ? session.summary : session.id.slice(0, 8)}
+                </span>
+                <span className="rail-run-time">{session.createdAt ? fmtRelative(session.createdAt) : ""}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section className="rail-sec" aria-label="Documents">
         <h2 className="rail-head">Documents</h2>
         <label className="rail-upload">

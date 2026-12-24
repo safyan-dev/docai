@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
-import { initWorkspaceState, parseHash, reducer, writeRailOpen } from "./workspaceReducer.js";
+import {
+  initWorkspaceState,
+  mapServerMessages,
+  parseHash,
+  readSessionId,
+  reducer,
+  writeRailOpen,
+  writeSessionId,
+} from "./workspaceReducer.js";
 import { readSse } from "../hooks/useEventStream.js";
 
 async function readApiError(res) {
@@ -74,13 +82,91 @@ export function useWorkspace() {
     }
   }
 
-  const loadDocs = useCallback(() => fetch("/api/docs")
-    .then(async r => {
-      if (!r.ok) throw new Error(await readApiError(r));
-      dispatch({ type: "DOCS_LOADED", docs: await r.json() });
-    })
-    .catch(err => showToast(err?.message ?? String(err))), []);
-  useEffect(() => { loadDocs(); }, [loadDocs]);
+  const loadSessionDocuments = useCallback(async (sessionId) => {
+    if (!sessionId) return;
+    const res = await fetch(`/api/sessions/${sessionId}/documents`);
+    if (!res.ok) throw new Error(await readApiError(res));
+    const rows = await res.json();
+    dispatch({
+      type: "DOCS_LOADED",
+      docs: rows.map(row => ({
+        id: row.id,
+        name: row.name,
+        chunks: row.chunks,
+        uploadedAt: row.uploadedAt,
+        ingestStatus: row.status,
+        error: row.error,
+      })),
+    });
+  }, []);
+
+  const loadSessions = useCallback(async () => {
+    const res = await fetch("/api/sessions");
+    if (!res.ok) throw new Error(await readApiError(res));
+    dispatch({ type: "SESSIONS_SET", sessions: await res.json() });
+  }, []);
+
+  const hydrateSession = useCallback(async (sessionId) => {
+    const res = await fetch(`/api/sessions/${sessionId}`);
+    if (!res.ok) throw new Error(await readApiError(res));
+    const detail = await res.json();
+    dispatch({
+      type: "SESSION_LOADED",
+      sessionId,
+      messages: mapServerMessages(detail.messages ?? []),
+    });
+    await loadSessionDocuments(sessionId);
+  }, [loadSessionDocuments]);
+
+  const bootstrapSessions = useCallback(async () => {
+    await loadSessions();
+    const listed = (await (await fetch("/api/sessions")).json());
+    let sessionId = readSessionId();
+    if (!sessionId || !listed.some(row => row.id === sessionId)) {
+      const created = await fetch("/api/sessions", { method: "POST" });
+      if (!created.ok) throw new Error(await readApiError(created));
+      sessionId = (await created.json()).id;
+      writeSessionId(sessionId);
+      await loadSessions();
+    }
+    dispatch({ type: "SESSION_ID_SET", sessionId });
+    await hydrateSession(sessionId);
+  }, [hydrateSession, loadSessions]);
+
+  useEffect(() => {
+    bootstrapSessions().catch(err => showToast(err?.message ?? String(err)));
+  }, [bootstrapSessions]);
+
+  const loadDocs = useCallback(() => {
+    const sessionId = stateRef.current?.sessionId;
+    if (!sessionId) return Promise.resolve();
+    return loadSessionDocuments(sessionId).catch(err => showToast(err?.message ?? String(err)));
+  }, [loadSessionDocuments]);
+
+  const selectSession = useCallback(async (sessionId) => {
+    writeSessionId(sessionId);
+    dispatch({ type: "SESSION_ID_SET", sessionId });
+    try {
+      await hydrateSession(sessionId);
+    } catch (err) {
+      showToast(err?.message ?? String(err));
+    }
+  }, [hydrateSession]);
+
+  const createNewSession = useCallback(async () => {
+    try {
+      const res = await fetch("/api/sessions", { method: "POST" });
+      if (!res.ok) throw new Error(await readApiError(res));
+      const { id } = await res.json();
+      writeSessionId(id);
+      dispatch({ type: "SESSION_ID_SET", sessionId: id });
+      dispatch({ type: "SESSION_LOADED", sessionId: id, messages: [] });
+      dispatch({ type: "DOCS_LOADED", docs: [] });
+      await loadSessions();
+    } catch (err) {
+      showToast(err?.message ?? String(err));
+    }
+  }, [loadSessions]);
 
   // Rail Runs section: GET /api/runs, newest first, capped at 8 (spec §4.1).
   const loadRuns = useCallback(() => fetch("/api/runs")
@@ -989,7 +1075,8 @@ export function useWorkspace() {
 
   return {
     state, msgs, bottom,
-    showToast, dismissToast, announce, loadDocs, loadRuns,
+    showToast, dismissToast, announce, loadDocs, loadRuns, loadSessions,
+    selectSession, createNewSession,
     uploadFiles, removeDoc, inspectDoc, closeDrawer, openChunkByIndex, openEvidence,
     send, retrySend, stopStream, setInput,
     setPlanToggle, setScopeAll, toggleScopeDoc, setRailOpen,

@@ -18,17 +18,21 @@ export function parseHash(hash) {
 // conversation memory (chat_sessions/chat_messages, T-07) stays coherent
 // across reloads and restarts (spec §6 — the per-document fresh UUID was a
 // bug by that model).
+const SESSION_KEY = "docai.sessionId";
+
 export function readSessionId() {
-  const KEY = "docai.sessionId";
   try {
-    const existing = localStorage.getItem(KEY);
-    if (existing) return existing;
-    const minted = crypto.randomUUID();
-    localStorage.setItem(KEY, minted);
-    return minted;
+    return localStorage.getItem(SESSION_KEY);
   } catch {
-    // localStorage blocked (private mode etc.) — fall back to a per-load id.
-    return crypto.randomUUID();
+    return null;
+  }
+}
+
+export function writeSessionId(sessionId) {
+  try {
+    localStorage.setItem(SESSION_KEY, sessionId);
+  } catch {
+    // Non-durable session id is acceptable.
   }
 }
 
@@ -67,6 +71,7 @@ export const initialWorkspaceState = {
   input: "",           // composer value
   planToggle: false,   // "Plan a run" switch (T-34 renders it; T-35 wires the plan path)
   scope: { mode: "all", ids: [] }, // chat retrieval scope ([] = all documents)
+  sessions: [],        // [{ id, summary, createdAt }] from GET /api/sessions
   runs: [],            // rail Runs section, capped at 8 (GET /api/runs)
   lastFailedSend: null,// { message, documentIds } — powers the M-08c Try again
   announce: null,      // polite live-region text, latest-wins
@@ -125,6 +130,15 @@ export function initWorkspaceState() {
   };
 }
 
+export function mapServerMessages(rows) {
+  return rows.map((row, index) => ({
+    id: `srv-${index}-${row.role}`,
+    kind: row.role === "user" ? "user" : "assistant",
+    content: row.content,
+    at: Date.now() - (rows.length - index),
+  }));
+}
+
 /*
 Action shapes (type -> payload):
   DOCS_LOADED      { docs }                         replace docs list (GET /api/docs)
@@ -164,6 +178,17 @@ Action shapes (type -> payload):
 */
 export function reducer(state, action) {
   switch (action.type) {
+    case "SESSIONS_SET":
+      return { ...state, sessions: action.sessions };
+    case "SESSION_ID_SET":
+      return { ...state, sessionId: action.sessionId };
+    case "SESSION_LOADED":
+      return {
+        ...state,
+        sessionId: action.sessionId,
+        messages: action.messages,
+        scope: { mode: "all", ids: [] },
+      };
     case "DOCS_LOADED":
       return { ...state, docs: action.docs };
     case "DOC_REMOVED": {
