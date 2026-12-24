@@ -278,10 +278,7 @@ namespace DocAI.Migrations
 
                     b.HasIndex("SessionId", "Status");
 
-                    b.ToTable("documents", null, t =>
-                        {
-                            t.HasCheckConstraint("documents_supported_extension", "name ~* '\\.(txt|md)$'");
-                        });
+                    b.ToTable("documents", (string)null);
                 });
 
             modelBuilder.Entity("DocAI.Data.PlanEntity", b =>

@@ -22,4 +22,20 @@ public sealed class EfVectorStoreIngestLifecycleTests(EfVectorStoreSessionFixtur
         Assert.Equal(sessionId, document.SessionId);
         Assert.Null(document.ErrorMessage);
     }
+
+    [Fact]
+    public void FailIngest_marks_document_failed_and_clears_chunks()
+    {
+        var store = (ISessionDocumentIngestStore)fixture.CreateStore();
+        const string sessionId = "fail-session";
+        var id = store.BeginIngest(sessionId, "clip.mp4");
+        store.MarkProcessing(id);
+        store.FailIngest(id, "Only .txt and .md files are supported");
+
+        using var db = fixture.CreateContext();
+        var document = db.Documents.Single(existing => existing.Id == id);
+        Assert.Equal(IngestStatus.Failed, document.Status);
+        Assert.Equal("Only .txt and .md files are supported", document.ErrorMessage);
+        Assert.Empty(db.Chunks.Where(chunk => chunk.DocumentId == id));
+    }
 }

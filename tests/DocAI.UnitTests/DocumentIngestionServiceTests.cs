@@ -47,6 +47,24 @@ public sealed class DocumentIngestionServiceTests
     }
 
     [Fact]
+    public async Task IngestBatch_mixed_success_and_failure_returns_per_file_results()
+    {
+        var service = CreateService(new FakeEmbeddingClient());
+        var files = new IFormFile[]
+        {
+            FormFileOf("good.txt", "hello world"),
+            FormFileOf("clip.mp4", "bytes"),
+        };
+
+        var results = await service.IngestBatchAsync("batch-session", files);
+
+        Assert.Equal(2, results.Count);
+        Assert.Null(results[0].Error);
+        Assert.NotNull(results[1].Error);
+        Assert.Contains("Only .txt and .md", results[1].Error);
+    }
+
+    [Fact]
     public async Task Ingest_sixth_document_in_session_returns_cap_error()
     {
         var service = CreateService(new FakeEmbeddingClient());

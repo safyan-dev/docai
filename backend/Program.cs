@@ -79,6 +79,40 @@ app.MapPost("/api/docs", async (HttpRequest req, IDocumentIngestionService inges
     return Results.Ok(new { id = result.Id, name = result.Name, chunks = result.ChunkCount });
 });
 
+app.MapPost("/api/sessions/{sessionId}/documents", async (
+    string sessionId,
+    HttpRequest req,
+    IDocumentIngestionService ingestion,
+    CancellationToken ct) =>
+{
+    IFormCollection form;
+    try
+    {
+        form = await req.ReadFormAsync(ct);
+    }
+    catch (Exception)
+    {
+        return Results.BadRequest("No files");
+    }
+
+    var files = form.Files.ToList();
+    if (files.Count == 0) return Results.BadRequest("No files");
+
+    var results = await ingestion.IngestBatchAsync(sessionId, files, ct);
+    return Results.Ok(new
+    {
+        documents = results.Select(result => new
+        {
+            id = result.Id,
+            name = result.Name,
+            chunks = result.ChunkCount,
+            status = result.Status.ToString().ToLowerInvariant(),
+            error = result.Error,
+            injectionFindings = result.InjectionFindings,
+        }),
+    });
+});
+
 app.MapPost("/api/chat", async (ChatReq body, HttpResponse res, IRagPipeline pipeline, IIntentClassifier classifier, CancellationToken ct) =>
 {
     if (classifier.Classify(body.Message) == ChatIntent.Report)

@@ -14,20 +14,61 @@ public sealed class DocumentIngestionService(
         if (file.Length == 0)
             return new IngestionResult("File is empty");
 
-        string text;
-        using (var reader = new StreamReader(file.OpenReadStream()))
-            text = await reader.ReadToEndAsync().ConfigureAwait(false);
+        var ingestFile = await IngestFileReader.ReadAsync(file, CancellationToken.None).ConfigureAwait(false);
+        if (ingestFile is null)
+            return new IngestionResult("File is empty");
 
-        var batch = await orchestrator.IngestBatchAsync(
-            sessionId,
-            [new IngestFile(file.FileName, text)],
-            CancellationToken.None).ConfigureAwait(false);
+        return (await IngestBatchAsync(sessionId, [file], CancellationToken.None).ConfigureAwait(false))[0];
+    }
 
-        var result = batch[0];
-        if (result.Error is not null)
-            return result;
+    public async Task<IReadOnlyList<IngestionResult>> IngestBatchAsync(
+        string sessionId,
+        IReadOnlyList<IFormFile> files,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
+        ArgumentNullException.ThrowIfNull(files);
+        if (files.Count == 0) return [];
 
-        var findings = injectionScanner.Scan(text);
-        return result with { InjectionFindings = findings };
+        var ingestFiles = new List<IngestFile>(files.Count);
+        var emptyIndices = new List<int>();
+        for (var i = 0; i < files.Count; i++)
+        {
+            var parsed = await IngestFileReader.ReadAsync(files[i], cancellationToken).ConfigureAwait(false);
+            if (parsed is null)
+            {
+                emptyIndices.Add(i);
+                continue;
+            }
+
+            ingestFiles.Add(parsed);
+        }
+
+        var orchestrated = ingestFiles.Count == 0
+            ? []
+            : await orchestrator.IngestBatchAsync(sessionId, ingestFiles, cancellationToken).ConfigureAwait(false);
+
+        var results = new List<IngestionResult>(files.Count);
+        var ingestIndex = 0;
+        for (var i = 0; i < files.Count; i++)
+        {
+            if (emptyIndices.Contains(i))
+            {
+                results.Add(new IngestionResult("File is empty", "", files[i].FileName));
+                continue;
+            }
+
+            var outcome = orchestrated[ingestIndex++];
+            if (outcome.Error is not null)
+            {
+                results.Add(outcome);
+                continue;
+            }
+
+            var findings = injectionScanner.Scan(ingestFiles[ingestIndex - 1].Text);
+            results.Add(outcome with { InjectionFindings = findings });
+        }
+
+        return results;
     }
 }

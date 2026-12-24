@@ -29,8 +29,7 @@ public sealed class RagDbContext(
 
         modelBuilder.Entity<DocumentEntity>(entity =>
         {
-            entity.ToTable("documents", table =>
-                table.HasCheckConstraint("documents_supported_extension", "name ~* '\\.(txt|md)$'"));
+            entity.ToTable("documents");
             entity.HasKey(document => document.Id);
             entity.Property(document => document.Id).HasColumnName("id");
             entity.Property(document => document.SessionId).HasColumnName("session_id").IsRequired();

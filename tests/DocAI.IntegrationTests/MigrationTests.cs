@@ -97,11 +97,11 @@ public sealed class MigrationTests(DocAIApp app) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Documents_has_the_name_format_check_constraint()
+    public async Task Documents_does_not_use_database_level_extension_check_constraint()
     {
         var constraints = await Query(
             "SELECT conname FROM pg_constraint WHERE conrelid = 'documents'::regclass AND contype = 'c'");
-        Assert.Contains("documents_supported_extension", constraints);
+        Assert.DoesNotContain("documents_supported_extension", constraints);
     }
 
     [Fact]

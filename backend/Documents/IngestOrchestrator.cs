@@ -16,61 +16,69 @@ public sealed class IngestOrchestrator(
         ArgumentNullException.ThrowIfNull(files);
         if (files.Count == 0) return [];
 
+        var jobs = new List<IngestJob>(files.Count);
+        foreach (var file in files)
+        {
+            try
+            {
+                var documentId = store.BeginIngest(sessionId, file.FileName);
+                jobs.Add(new IngestJob(file, documentId, CapError: null));
+            }
+            catch (SessionDocumentCapExceededException exception)
+            {
+                jobs.Add(new IngestJob(file, "", exception.Message));
+            }
+        }
+
         using var gate = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var tasks = files.Select(file => RunOneAsync(sessionId, file, gate, cancellationToken));
+        var tasks = jobs.Select(job => job.CapError is not null
+            ? Task.FromResult(new IngestionResult(job.CapError, "", job.File.FileName))
+            : ProcessAsync(sessionId, job, gate, cancellationToken));
         return await Task.WhenAll(tasks);
     }
 
-    async Task<IngestionResult> RunOneAsync(
+    async Task<IngestionResult> ProcessAsync(
         string sessionId,
-        IngestFile file,
+        IngestJob job,
         SemaphoreSlim gate,
         CancellationToken cancellationToken)
     {
-        string documentId;
-        try
-        {
-            documentId = store.BeginIngest(sessionId, file.FileName);
-        }
-        catch (SessionDocumentCapExceededException exception)
-        {
-            return new IngestionResult(exception.Message, "", file.FileName);
-        }
-
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            store.MarkProcessing(documentId);
-            var outcome = await worker.ProcessAsync(sessionId, documentId, file, cancellationToken).ConfigureAwait(false);
+            store.MarkProcessing(job.DocumentId);
+            var outcome = await worker.ProcessAsync(sessionId, job.DocumentId, job.File, cancellationToken).ConfigureAwait(false);
             if (outcome.Error is not null)
             {
-                store.FailIngest(documentId, outcome.Error);
-                return new IngestionResult(outcome.Error, documentId, file.FileName);
+                store.FailIngest(job.DocumentId, outcome.Error);
+                return new IngestionResult(outcome.Error, job.DocumentId, job.File.FileName);
             }
 
             if (outcome.Chunks is null or { Count: 0 })
             {
                 const string message = "File is empty";
-                store.FailIngest(documentId, message);
-                return new IngestionResult(message, documentId, file.FileName);
+                store.FailIngest(job.DocumentId, message);
+                return new IngestionResult(message, job.DocumentId, job.File.FileName);
             }
 
-            store.CompleteIngest(documentId, outcome.Chunks);
-            return new IngestionResult(null, documentId, file.FileName, outcome.Chunks.Count);
+            store.CompleteIngest(job.DocumentId, outcome.Chunks);
+            return new IngestionResult(null, job.DocumentId, job.File.FileName, outcome.Chunks.Count);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            store.FailIngest(documentId, "Ingest canceled");
+            store.FailIngest(job.DocumentId, "Ingest canceled");
             throw;
         }
         catch (Exception exception)
         {
-            store.FailIngest(documentId, exception.Message);
-            return new IngestionResult(exception.Message, documentId, file.FileName);
+            store.FailIngest(job.DocumentId, exception.Message);
+            return new IngestionResult(exception.Message, job.DocumentId, job.File.FileName);
         }
         finally
         {
             gate.Release();
         }
     }
+
+    sealed record IngestJob(IngestFile File, string DocumentId, string? CapError);
 }

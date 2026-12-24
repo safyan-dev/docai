@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using DocAI.Contracts;
 using DocAI.Documents;
+using DocAI.Guardrails;
 using DocAI.Llm;
 using DocAI.Search;
 
@@ -87,7 +88,8 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
         Assert.Contains("Only .txt and .md files are supported", message);
 
         var docs = await app.Client.GetFromJsonAsync<List<DocumentInfo>>("/api/docs");
-        Assert.DoesNotContain(docs!, d => d.Name == "paper.pdf");
+        var failed = Assert.Single(docs!, d => d.Name == "paper.pdf");
+        Assert.Equal(0, failed.Chunks);
     }
 
     [Fact]
@@ -185,5 +187,95 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
         Assert.True(batches.Count >= 2, "expected more than one embedding call for a multi-batch document");
         Assert.Equal((int)Math.Ceiling(uploaded.Chunks / 20.0), batches.Count);
         Assert.All(batches, size => Assert.InRange(size, 1, 20));
+    }
+
+    sealed record BatchDocumentResult(
+        string Id,
+        string Name,
+        int Chunks,
+        string Status,
+        string? Error,
+        IReadOnlyList<InjectionFinding>? InjectionFindings);
+
+    sealed record BatchUploadResponse(IReadOnlyList<BatchDocumentResult> Documents);
+
+    static MultipartFormDataContent FormFilesContent(params (string fileName, string content)[] files)
+    {
+        var form = new MultipartFormDataContent();
+        foreach (var (fileName, content) in files)
+            form.Add(new StringContent(content, Encoding.UTF8, "text/plain"), "files", fileName);
+        return form;
+    }
+
+    [Fact]
+    public async Task SessionBatchUpload_accepts_multiple_txt_files_and_auto_creates_session()
+    {
+        const string sessionId = "batch-upload-session";
+        var response = await app.Client.PostAsync(
+            $"/api/sessions/{sessionId}/documents",
+            FormFilesContent(("alpha.txt", "alpha paragraph"), ("beta.txt", "beta paragraph")));
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchUploadResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.Documents.Count);
+        Assert.All(payload.Documents, doc =>
+        {
+            Assert.Equal("ready", doc.Status);
+            Assert.Null(doc.Error);
+            Assert.True(doc.Chunks > 0);
+            Assert.False(string.IsNullOrEmpty(doc.Id));
+        });
+
+        var store = app.Services.GetRequiredService<IVectorStore>();
+        Assert.Equal(2, store.GetDocuments(sessionId).Count);
+    }
+
+    [Fact]
+    public async Task SessionBatchUpload_single_unsupported_file_marks_failed()
+    {
+        var response = await app.Client.PostAsync(
+            "/api/sessions/only-bad/documents",
+            FormFilesContent(("clip.mp4", "fake video bytes")));
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchUploadResponse>();
+        var bad = Assert.Single(payload!.Documents);
+        Assert.Equal("failed", bad.Status);
+        Assert.Contains("Only .txt and .md", bad.Error ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SessionBatchUpload_reports_per_file_errors_without_failing_siblings()
+    {
+        const string sessionId = "batch-mixed-session";
+        var response = await app.Client.PostAsync(
+            $"/api/sessions/{sessionId}/documents",
+            FormFilesContent(("good.txt", "valid content"), ("clip.mp4", "fake video bytes")));
+
+        response.EnsureSuccessStatusCode();
+        var payload = await response.Content.ReadFromJsonAsync<BatchUploadResponse>();
+        Assert.NotNull(payload);
+        Assert.Equal(2, payload.Documents.Count);
+
+        var good = Assert.Single(payload.Documents, doc => doc.Name == "good.txt");
+        Assert.Equal("ready", good.Status);
+        Assert.True(good.Chunks > 0);
+
+        var bad = Assert.Single(payload.Documents, doc => doc.Name == "clip.mp4");
+        Assert.Equal("failed", bad.Status);
+        Assert.Contains("Only .txt and .md", bad.Error ?? "", StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SessionBatchUpload_without_files_returns_400()
+    {
+        var response = await app.Client.PostAsync(
+            "/api/sessions/empty-batch/documents",
+            new MultipartFormDataContent());
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var message = await response.Content.ReadAsStringAsync();
+        Assert.Contains("No files", message);
     }
 }
