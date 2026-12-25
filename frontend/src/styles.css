@@ -54,6 +54,112 @@ button { font-family: inherit; }
 .app { flex: 1; display: flex; min-height: 0; }
 .app-main { flex: 1; display: flex; min-width: 0; min-height: 0; }
 
+/* ---- Chats rail (left sidebar) --------------------------------------------- */
+
+.chat-rail {
+  width: 264px;
+  flex: none;
+  padding: var(--sp-4);
+  border-right: 1px solid var(--line);
+  background: var(--cci-surface);
+  overflow: auto;
+}
+.chat-rail[data-open] { display: block; }
+.chat-rail:not([data-open]) { display: none; }
+.chat-rail-head {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-lh);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+}
+.chat-rail-empty { margin: 0; color: var(--ink-3); font-size: var(--text-meta-size); }
+.chat-rail-list { list-style: none; margin: 0; padding: 0; }
+.chat-rail-item {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.chat-rail-item:hover { background: var(--surface-tint); }
+.chat-rail-item.active {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+.chat-rail-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-rail-time {
+  flex: none;
+  font-size: var(--text-label-size);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.chat-rail-close {
+  display: none;
+  position: absolute;
+  top: var(--sp-2);
+  inset-inline-end: var(--sp-2);
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink-3);
+  font-size: 18px;
+  cursor: pointer;
+}
+.chat-rail-scrim { display: none; }
+.chat-rail-close { display: none; }
+
+.rail-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--cci-surface);
+  color: var(--ink-2);
+  font-size: 18px;
+  cursor: pointer;
+}
+.rail-toggle:hover { border-color: var(--line-strong); color: var(--ink); }
+
+/* Mobile: the rail becomes an off-canvas overlay. */
+@media (max-width: 899px) {
+  .chat-rail[data-open] {
+    position: fixed;
+    inset-block: 0 0;
+    inset-inline-start: 0;
+    z-index: 50;
+    width: 280px;
+    box-shadow: var(--shadow-drawer);
+  }
+  .chat-rail[data-open] .chat-rail-close { display: grid; place-items: center; }
+  .chat-rail-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: var(--scrim);
+  }
+}
+
 /* ---- Chat column (§4) ------------------------------------------------------ */
 
 .msgs {

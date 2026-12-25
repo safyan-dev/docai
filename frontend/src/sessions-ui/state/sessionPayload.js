@@ -34,6 +34,7 @@ export function mapServerMessages(rows) {
 export function normalizeSessionSummary(row) {
   return {
     id: String(row?.id ?? ""),
+    title: typeof row?.title === "string" ? row.title : "",
     summary: typeof row?.summary === "string" ? row.summary : "",
     createdAt: row?.createdAt ?? null,
   };

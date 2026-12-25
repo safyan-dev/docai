@@ -93,11 +93,11 @@ public static class DocumentTextExtractor
                 {
                     var pastAdvance = letter.BoundingBox.Left - (previous.BoundingBox.Left + previous.Width);
                     var threshold = Math.Max(0.8, 0.07 * previous.PointSize);
-                    if (pastAdvance >= threshold && !char.IsWhiteSpace(previous.Value))
+                    if (pastAdvance >= threshold && !IsSpace(previous.Value))
                         builder.Append(' ');
                 }
 
-                if (!char.IsWhiteSpace(letter.Value) || (builder.Length > 0 && builder[^1] != ' '))
+                if (!IsSpace(letter.Value) || (builder.Length > 0 && builder[^1] != ' '))
                     builder.Append(letter.Value);
                 previous = letter;
             }
@@ -105,6 +105,8 @@ public static class DocumentTextExtractor
 
         return builder.ToString();
     }
+
+    static bool IsSpace(string value) => string.IsNullOrEmpty(value) || value.All(char.IsWhiteSpace);
 
     static string? ExtractDocx(byte[] bytes)
     {

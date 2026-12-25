@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AppHeader from "./AppHeader.jsx";
+import ChatRail from "./ChatRail.jsx";
 import Composer from "./Composer.jsx";
 import DocumentMessage from "./DocumentMessage.jsx";
 import AnswerMessage, { StreamPulse } from "./AnswerMessage.jsx";
@@ -23,6 +24,9 @@ export default function ChatWorkspace({ ws }) {
   const invalidTimer = useRef(null);
   const [dragOver, setDragOver] = useState(false);
   const [invalidDrop, setInvalidDrop] = useState(false);
+  const [railOpen, setRailOpen] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches
+  );
 
   useEffect(() => { inputRef.current?.focus(); }, []);
 
@@ -85,15 +89,22 @@ export default function ChatWorkspace({ ws }) {
         Skip to composer
       </a>
       <AppHeader
-        sessions={state.sessions}
-        currentSessionId={state.sessionId}
-        onSelectSession={ws.selectSession}
+        railOpen={railOpen}
+        onToggleRail={() => setRailOpen(v => !v)}
         onNewSession={ws.createNewSession}
         messages={msgs}
       />
-      <main
-        className="chat-column"
-        ref={mainRef}
+      <div className="app">
+        <ChatRail
+          sessions={state.sessions}
+          currentSessionId={state.sessionId}
+          onSelectSession={ws.selectSession}
+          open={railOpen}
+          onClose={() => setRailOpen(false)}
+        />
+        <main
+          className="chat-column"
+          ref={mainRef}
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
@@ -170,6 +181,7 @@ export default function ChatWorkspace({ ws }) {
           uploadAccept={UPLOAD_ACCEPT}
         />
       </main>
+      </div>
       {state.drawer && <EvidenceDrawer drawer={state.drawer} onClose={ws.closeDrawer} />}
       <Toaster toasts={state.toasts} onDismiss={ws.dismissToast} />
       <div className="visually-hidden" role="status" aria-live="polite">{state.announce}</div>

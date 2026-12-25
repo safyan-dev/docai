@@ -11,7 +11,7 @@ public sealed class DbChatSessionRepository(IDbContextFactory<RagDbContext> dbFa
         return db.ChatSessions
             .AsNoTracking()
             .OrderByDescending(session => session.CreatedAt)
-            .Select(session => new SessionSummary(session.Id, session.Summary, session.CreatedAt))
+            .Select(session => new SessionSummary(session.Id, session.Title, session.Summary, session.CreatedAt))
             .ToList();
     }
 
@@ -23,6 +23,7 @@ public sealed class DbChatSessionRepository(IDbContextFactory<RagDbContext> dbFa
         {
             Id = id,
             Summary = "",
+            Title = "",
             CreatedAt = DateTime.UtcNow,
         });
         db.SaveChanges();
@@ -49,6 +50,6 @@ public sealed class DbChatSessionRepository(IDbContextFactory<RagDbContext> dbFa
             .Select(document => document.Id)
             .ToList();
 
-        return new SessionDetail(session.Id, session.Summary, session.CreatedAt, messages, documentIds);
+        return new SessionDetail(session.Id, session.Title, session.Summary, session.CreatedAt, messages, documentIds);
     }
 }

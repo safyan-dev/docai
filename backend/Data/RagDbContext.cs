@@ -70,6 +70,7 @@ public sealed class RagDbContext(
             entity.HasKey(session => session.Id);
             entity.Property(session => session.Id).HasColumnName("id");
             entity.Property(session => session.Summary).HasColumnName("summary").IsRequired().HasDefaultValue("");
+            entity.Property(session => session.Title).HasColumnName("title").IsRequired().HasDefaultValue("");
             entity.Property(session => session.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         });
 

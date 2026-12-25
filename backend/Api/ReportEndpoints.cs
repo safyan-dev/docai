@@ -14,9 +14,12 @@ internal static class ReportEndpoints
             HttpResponse res,
             IReportPipeline pipeline,
             ISessionDeliverableStore deliverables,
+            ISessionStore sessions,
             CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(body.Message)) return Results.BadRequest("message is required");
+
+            sessions.EnsureTitle(sessionId, body.Message);
 
             var reportId = Guid.NewGuid().ToString("N");
             res.ContentType = "text/event-stream";

@@ -13,4 +13,9 @@ public sealed class ConversationMemory : ISessionStore
                 : sessions[sessionId] = new ConversationSession();
         }
     }
+
+    public void EnsureTitle(string sessionId, string prompt)
+    {
+        // In-memory store has no persisted title surface; naming lives in the DB store.
+    }
 }

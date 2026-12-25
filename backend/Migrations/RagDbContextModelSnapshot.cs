@@ -80,6 +80,13 @@ namespace DocAI.Migrations
                         .HasDefaultValue("")
                         .HasColumnName("summary");
 
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("")
+                        .HasColumnName("title");
+
                     b.HasKey("Id");
 
                     b.ToTable("chat_sessions", (string)null);

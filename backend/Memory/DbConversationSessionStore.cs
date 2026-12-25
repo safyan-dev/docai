@@ -57,6 +57,32 @@ public sealed class DbConversationSessionStore(IDbContextFactory<RagDbContext> d
         return session;
     }
 
+    public void EnsureTitle(string sessionId, string prompt)
+    {
+        var derived = SessionTitle.FromPrompt(prompt);
+        if (derived.Length == 0) return;
+
+        lock (loadLock)
+        {
+            using var db = dbFactory.CreateDbContext();
+            var entity = db.ChatSessions.Find(sessionId);
+            if (entity is null)
+            {
+                db.ChatSessions.Add(new ChatSessionEntity { Id = sessionId, Summary = "", Title = derived, CreatedAt = DateTime.UtcNow });
+            }
+            else if (string.IsNullOrWhiteSpace(entity.Title))
+            {
+                entity.Title = derived;
+            }
+            else
+            {
+                return;
+            }
+
+            db.SaveChanges();
+        }
+    }
+
     void Persist(string sessionId, ConversationSession session)
     {
         using var db = dbFactory.CreateDbContext();
@@ -72,10 +98,21 @@ public sealed class DbConversationSessionStore(IDbContextFactory<RagDbContext> d
         }));
 
         var sessionEntity = db.ChatSessions.Find(sessionId);
+        var title = sessionEntity?.Title ?? "";
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            // Sidebar name: derived once from the first user prompt, never from the hash id.
+            var firstUser = session.Turns.FirstOrDefault(turn => turn.Role == "user");
+            title = SessionTitle.FromPrompt(firstUser?.Content);
+        }
+
         if (sessionEntity is null)
-            db.ChatSessions.Add(new ChatSessionEntity { Id = sessionId, Summary = session.Summary, CreatedAt = DateTime.UtcNow });
+            db.ChatSessions.Add(new ChatSessionEntity { Id = sessionId, Summary = session.Summary, Title = title, CreatedAt = DateTime.UtcNow });
         else
+        {
             sessionEntity.Summary = session.Summary;
+            sessionEntity.Title = title;
+        }
 
         db.SaveChanges();
         transaction.Commit();

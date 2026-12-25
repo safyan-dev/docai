@@ -106,9 +106,9 @@ await page.getByRole("button", { name: "New chat" }).click();
 await page.getByRole("heading", { name: "Ask your documents anything" }).waitFor({ timeout: 10000 });
 await shot("07-new-chat-empty.png");
 
-await page.getByRole("button", { name: "Earlier chats" }).click();
+await page.getByRole("button", { name: "Toggle chats sidebar" }).click();
 const priorLabel = priorSessionId.slice(0, 8);
-const prior = page.locator(".session-menu-item").filter({ hasText: priorLabel });
+const prior = page.locator(".chat-rail-item").filter({ hasText: priorLabel });
 await prior.waitFor({ state: "visible", timeout: 10000 });
 const docsWithFiles = page.waitForResponse(async r => {
   if (r.request().method() !== "GET" || !/\/api\/sessions\/[^/]+\/documents$/.test(r.url())) return false;

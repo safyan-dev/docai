@@ -76,7 +76,8 @@ public sealed class DocumentTextExtractorTests
     [Fact]
     public void Extract_pdf_keeps_glued_words_when_glyphs_are_contiguous()
     {
-        var bytes = BuildKernedPdf(("Hello", 50d), ("World", 83.7d));
+        // "World" placed at the exact advance edge of "Hello": no word break, no space.
+        var bytes = BuildKernedPdf(("Hello", 50d), ("World", 77.6d));
 
         Assert.Equal("HelloWorld", DocumentTextExtractor.Extract("paper.pdf", bytes));
     }
