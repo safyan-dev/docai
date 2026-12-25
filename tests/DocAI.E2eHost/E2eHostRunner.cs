@@ -27,6 +27,7 @@ public static class E2eHostRunner
         psi.Environment["ConnectionStrings__Postgres"] = pg.GetConnectionString();
         psi.Environment["Llm__UseTestFakes"] = "true";
         psi.Environment["Llm__EmbeddingDimensions"] = "3";
+        psi.Environment["Llm__TestFakeReportWriterPauseMs"] = "4000";
         psi.Environment["ASPNETCORE_URLS"] = url;
 
         using var backend = Process.Start(psi)

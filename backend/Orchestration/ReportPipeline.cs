@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using DocAI.Configuration;
 using DocAI.Search;
+using Microsoft.Extensions.Options;
 
 namespace DocAI.Orchestration;
 
@@ -8,7 +10,8 @@ public sealed class ReportPipeline(
     IDocumentRepository documents,
     IReportWorkerStage workers,
     IReportVerifierStage verifier,
-    IReportWriterStage writer) : IReportPipeline
+    IReportWriterStage writer,
+    IOptions<LlmOptions> llmOptions) : IReportPipeline
 {
     public async IAsyncEnumerable<ReportEvent> RunAsync(
         string sessionId,
@@ -39,6 +42,9 @@ public sealed class ReportPipeline(
         yield return Stage(ReportStage.Verifier, complete: true);
 
         yield return Stage(ReportStage.Writer, complete: false);
+        var writerPauseMs = llmOptions.Value.TestFakeReportWriterPauseMs;
+        if (writerPauseMs > 0)
+            await Task.Delay(writerPauseMs, cancellationToken).ConfigureAwait(false);
         var deliverable = await writer.RunWriterAsync(prompt, claims, cancellationToken).ConfigureAwait(false);
         yield return Stage(ReportStage.Writer, complete: true);
 

@@ -86,6 +86,7 @@ export function reducer(state, action) {
         ...state,
         sessionId: action.sessionId,
         messages: action.messages,
+        docs: [],
         scope: { mode: "all", ids: [] },
       };
     case "DOCS_LOADED":

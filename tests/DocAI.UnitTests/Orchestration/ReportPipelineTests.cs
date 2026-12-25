@@ -1,7 +1,9 @@
+using DocAI.Configuration;
 using DocAI.Contracts;
 using DocAI.Documents;
 using DocAI.Guardrails;
 using DocAI.Orchestration;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace DocAI.UnitTests;
@@ -31,7 +33,7 @@ public sealed class ReportPipelineTests
     {
         var store = SeedStore();
         var stages = new PassThroughReportStages();
-        var pipeline = new ReportPipeline(store, stages, stages, stages);
+        var pipeline = new ReportPipeline(store, stages, stages, stages, Options.Create(new LlmOptions()));
 
         var events = await CollectAsync(pipeline.RunAsync(SessionId, "Compare the documents"));
 
@@ -52,7 +54,7 @@ public sealed class ReportPipelineTests
     {
         var store = new SearchMemoryVectorStore();
         var stages = new PassThroughReportStages();
-        var pipeline = new ReportPipeline(store, stages, stages, stages);
+        var pipeline = new ReportPipeline(store, stages, stages, stages, Options.Create(new LlmOptions()));
 
         var events = await CollectAsync(pipeline.RunAsync("empty-session", "Write a report"));
 

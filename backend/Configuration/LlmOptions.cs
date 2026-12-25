@@ -13,4 +13,7 @@ public sealed class LlmOptions
 
     /// <summary>When true, register in-process LLM fakes instead of HTTP clients (local E2E host only).</summary>
     public bool UseTestFakes { get; set; }
+
+    /// <summary>E2E only: pause before report writer completes so UI can capture in-progress stage.</summary>
+    public int TestFakeReportWriterPauseMs { get; set; }
 }
