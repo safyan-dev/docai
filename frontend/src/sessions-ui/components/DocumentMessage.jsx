@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckIcon, WarningIcon } from "./Icons.jsx";
 import { fmtSize, middleTruncate } from "./format.js";
+import { uploadRowBadge } from "../lib/statusBadges.js";
 
 // M-02 — document drop / upload message (spec §7.2). One message per drop
 // event, one row per file. Per-file pipeline status uses the two-phase honest
@@ -33,12 +34,12 @@ export default function DocumentMessage({ msg }) {
       <ul className="docmsg-rows">
         {visible.map(f => {
           const st = STATUS[f.status] ?? STATUS.queued;
+          const badge = uploadRowBadge(f.status, st.word);
           return (
             <li key={f.id} className={`docmsg-row ${st.cls}`}>
-              <span className={`status-dot ${st.cls}`} aria-hidden="true" />
-              {f.status === "ready" && <CheckIcon />}
-              {f.status === "failed" && <WarningIcon />}
-              <span className="status-word">{st.word}</span>
+              <span className={badge.className}>{badge.label}</span>
+              {f.status === "ready" && <CheckIcon aria-hidden />}
+              {f.status === "failed" && <WarningIcon aria-hidden />}
               <span className="docmsg-name" title={f.name}>{middleTruncate(f.name, 40)}</span>
               <span className="docmsg-meta">
                 {f.status === "ready" && f.chunks != null

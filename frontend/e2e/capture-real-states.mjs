@@ -39,7 +39,7 @@ await fileInput.setInputFiles(sample);
 await page.waitForTimeout(1500);
 await shot("02-upload-ingest-status.png");
 
-await page.waitForSelector(".doc-chip-meta:has-text('Ready')", { timeout: 30000 });
+await page.waitForSelector(".cci-badge-green:has-text('Ready')", { timeout: 30000 });
 await shot("03-ingest-complete-shelf.png");
 
 const composer = page.locator("#composer-message");

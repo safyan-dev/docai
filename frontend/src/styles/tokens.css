@@ -1,0 +1,125 @@
+/**
+ * CircleCI design tokens (light). Single source for Tailwind theme + legacy CSS vars.
+ * @see coordinator store internal/design/circleci-design.md
+ */
+
+@layer base {
+  :root {
+    /* CircleCI palette */
+    --cci-primary: #00db75;
+    --cci-on-primary: #005700;
+    --cci-primary-edge: #48a35a;
+    --cci-primary-glow: #00f583;
+    --cci-arrow-green: #00b35f;
+    --cci-accent-blue: #0055ff;
+    --cci-canvas: #f4f6f9;
+    --cci-surface: #ffffff;
+    --cci-hairline: #d7dbe3;
+    --cci-navy: #1c273a;
+    --cci-slate: #2e3c52;
+    --cci-slate-light: #3d4f6c;
+    --cci-slate-edge: #4b6286;
+    --cci-code-field: #273244;
+    --cci-ink: #161616;
+    --cci-ink-muted: #343434;
+    --cci-on-dark: #fafafa;
+    --cci-on-dark-muted: #b7bbc0;
+    --cci-arrow-disabled: #6b7284;
+    --cci-badge-green: #85d69c;
+    --cci-badge-green-ink: #003d00;
+    --cci-badge-blue: #75cdff;
+    --cci-badge-blue-ink: #00337a;
+    --cci-badge-coral: #f5b9b2;
+    --cci-badge-coral-ink: #7a0000;
+    --cci-badge-cream: #fff9e6;
+    --cci-badge-cream-ink: #4d2500;
+
+    /* shadcn-style semantic aliases (HSL-free, hex) */
+    --background: var(--cci-canvas);
+    --foreground: var(--cci-ink);
+    --card: var(--cci-surface);
+    --card-foreground: var(--cci-ink);
+    --primary: var(--cci-primary);
+    --primary-foreground: var(--cci-on-primary);
+    --secondary: var(--cci-slate);
+    --secondary-foreground: var(--cci-surface);
+    --muted: var(--cci-canvas);
+    --muted-foreground: var(--cci-ink-muted);
+    --border: var(--cci-hairline);
+    --ring: var(--cci-arrow-green);
+    --destructive: var(--cci-badge-coral-ink);
+
+    /* Legacy DocAI CSS variable bridge */
+    --canvas: var(--cci-canvas);
+    --surface: var(--cci-surface);
+    --surface-tint: var(--cci-surface);
+    --surface-stone: var(--cci-canvas);
+    --surface-ice: var(--cci-surface);
+    --ink: var(--cci-ink);
+    --ink-2: var(--cci-ink-muted);
+    --ink-3: var(--cci-ink-muted);
+    --ink-subtle: var(--cci-on-dark-muted);
+    --ink-pale: var(--cci-on-dark-muted);
+    --line: var(--cci-hairline);
+    --line-strong: var(--cci-slate-edge);
+    --accent: var(--cci-primary);
+    --accent-ink: var(--cci-on-primary);
+    --accent-soft: #e8fff3;
+    --ok: var(--cci-badge-green-ink);
+    --ok-bg: var(--cci-badge-green);
+    --warn: var(--cci-badge-blue-ink);
+    --warn-bg: var(--cci-badge-blue);
+    --danger: var(--cci-badge-coral-ink);
+    --danger-bg: var(--cci-badge-coral);
+    --link: var(--cci-arrow-green);
+    --focus-ring: var(--cci-arrow-green);
+    --navy-deep: var(--cci-navy);
+    --navy-card: var(--cci-navy);
+    --navy-panel: var(--cci-navy);
+    --navy-pill: var(--cci-slate);
+    --navy-teal: var(--cci-slate);
+    --coral: var(--cci-badge-coral);
+    --mint: var(--cci-primary);
+    --link-on-dark: var(--cci-primary);
+    --brand-red: var(--cci-primary);
+
+    --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Space Grotesk", var(--font-ui);
+    --font-mono: "Space Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+    --text-body-size: 16px;
+    --text-body-lh: 1.5;
+    --text-meta-size: 14px;
+    --text-meta-lh: 1.6;
+    --text-label-size: 12px;
+    --text-label-lh: 1.5;
+    --text-title-size: 20px;
+    --text-title-lh: 1.3;
+    --text-stream-title-size: 32px;
+    --text-stream-title-lh: 1.3;
+    --font-mono-size: 13px;
+
+    --sp-1: 4px;
+    --sp-2: 8px;
+    --sp-3: 12px;
+    --sp-4: 16px;
+    --sp-6: 24px;
+    --sp-9: 32px;
+    --sp-18: 48px;
+
+    --r-ctl: 9999px;
+    --r-sm: 8px;
+    --r-panel: 16px;
+    --r-card: 16px;
+    --shadow-1: none;
+    --shadow-drawer: 0 0 0 1px var(--cci-hairline);
+
+    --dur-instant: 80ms;
+    --dur-fast: 150ms;
+    --dur-move: 250ms;
+    --dur-settle: 400ms;
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+    --stagger: 20ms;
+  }
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CloseIcon } from "./Icons.jsx";
 import { middleTruncate } from "./format.js";
+import { ingestStatusBadge } from "../lib/statusBadges.js";
 
 const UPLOAD_STATUS = { queued: "queued", processing: "processing" };
 
@@ -62,6 +63,8 @@ export default function DocumentShelf({ docs, messages, inspectDoc, removeDoc, u
 function DocChip({ doc, messages, inspectDoc, removeDoc }) {
   const [confirming, setConfirming] = useState(false);
   const { status, statusWord } = resolveStatus(doc, messages);
+  const badge = ingestStatusBadge(status);
+  const badgeLabel = status === "failed" && doc.error ? doc.error : statusWord;
 
   if (confirming) {
     return (
@@ -76,9 +79,8 @@ function DocChip({ doc, messages, inspectDoc, removeDoc }) {
   return (
     <div className="doc-chip">
       <button type="button" className="doc-chip-main" onClick={() => inspectDoc(doc)} title={doc.name}>
-        <span className={`status-dot ${status}`} aria-hidden="true" />
         <span className="doc-chip-name">{middleTruncate(doc.name, 24)}</span>
-        <span className="doc-chip-meta">{statusWord}</span>
+        <span className={badge.className} title={badgeLabel}>{badgeLabel}</span>
       </button>
       <button
         type="button"

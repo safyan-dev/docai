@@ -1,0 +1,38 @@
+@import "./styles/tokens.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .cci-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 9999px;
+    font-family: var(--font-ui);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .cci-badge-green {
+    background: var(--cci-badge-green);
+    color: var(--cci-badge-green-ink);
+  }
+  .cci-badge-blue {
+    background: var(--cci-badge-blue);
+    color: var(--cci-badge-blue-ink);
+  }
+  .cci-badge-coral {
+    background: var(--cci-badge-coral);
+    color: var(--cci-badge-coral-ink);
+  }
+  .cci-badge-cream {
+    background: var(--cci-badge-cream);
+    color: var(--cci-badge-cream-ink);
+  }
+}
