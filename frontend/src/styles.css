@@ -887,3 +887,277 @@ button { font-family: inherit; }
   .composer { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 }
 
+/* ---- V2 centered chat home (intent.md) ------------------------------------- */
+
+.workspace-v2 .app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-6);
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+}
+.workspace-v2 .app-header-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.workspace-v2 .app-logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  background: var(--surface-tint);
+  color: var(--accent);
+  font-size: 18px;
+  font-weight: 600;
+}
+.workspace-v2 .app-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.workspace-v2 .app-subtitle {
+  margin: 2px 0 0;
+  font-size: var(--text-meta-size);
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 40ch;
+}
+.workspace-v2 .app-header-actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-meta-size);
+  font-weight: 500;
+  cursor: pointer;
+}
+.btn-secondary:hover { border-color: var(--line-strong); background: var(--surface-tint); }
+.session-menu {
+  position: absolute;
+  top: calc(100% + var(--sp-2));
+  right: 0;
+  z-index: 40;
+  width: min(320px, 90vw);
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--sp-2);
+  list-style: none;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  box-shadow: var(--shadow-1);
+}
+.session-menu-empty {
+  padding: var(--sp-3);
+  color: var(--ink-3);
+  font-size: var(--text-meta-size);
+}
+.session-menu-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.session-menu-item:hover,
+.session-menu-item.active {
+  background: var(--surface-tint);
+}
+.session-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.session-menu-time {
+  flex: none;
+  font-size: var(--text-label-size);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace-v2 .chat-column {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface-tint);
+}
+.workspace-v2 .chat-inner {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--sp-6) var(--sp-4) var(--sp-4);
+  overflow: auto;
+  min-height: 0;
+}
+.workspace-v2 .composer {
+  flex: none;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--sp-3) var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--line);
+  background: var(--canvas);
+  box-shadow: 0 -4px 24px rgba(27, 49, 57, 0.06);
+}
+.home-hero {
+  text-align: center;
+  padding: var(--sp-9) var(--sp-2) var(--sp-6);
+}
+.home-eyebrow {
+  margin: 0 0 var(--sp-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-label-size);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--danger);
+}
+.home-title {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--text-stream-title-size);
+  line-height: var(--text-stream-title-lh);
+  font-weight: 500;
+}
+.home-lead {
+  margin: 0 auto var(--sp-6);
+  max-width: 48ch;
+  color: var(--ink-2);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+}
+.home-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 var(--sp-6);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 500;
+  cursor: pointer;
+  border: 0;
+}
+.home-upload:hover { filter: brightness(0.95); }
+.home-upload.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.home-upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.home-ready {
+  margin: var(--sp-4) 0 0;
+  font-size: var(--text-meta-size);
+  color: var(--ok);
+  font-weight: 500;
+}
+.doc-shelf {
+  margin-bottom: var(--sp-4);
+}
+.doc-shelf-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.doc-chip {
+  display: flex;
+  align-items: stretch;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+.doc-chip-main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.doc-chip-main:hover { background: var(--surface-tint); }
+.doc-chip-name { font-weight: 500; font-size: var(--text-meta-size); }
+.doc-chip-meta { font-size: var(--text-label-size); color: var(--ink-3); }
+.doc-chip-remove {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.doc-chip-remove:hover { color: var(--danger); background: var(--surface-tint); }
+.doc-chip-add {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  font-size: var(--text-meta-size);
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.doc-chip-add input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.doc-chip-confirm {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--text-meta-size);
+  gap: var(--sp-2);
+  align-items: center;
+}
+.chip-btn {
+  min-height: 36px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--text-label-size);
+  cursor: pointer;
+}
+.chip-btn.danger { color: var(--danger); border-color: var(--danger); }
+.workspace-v2 .drop-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+}
+

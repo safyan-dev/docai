@@ -27,9 +27,9 @@ export function writeSessionId(sessionId) {
 export function readRailOpen() {
   try {
     const stored = localStorage.getItem("docai.railOpen");
-    return stored === null ? true : stored === "1";
+    return stored === null ? false : stored === "1";
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -53,7 +53,7 @@ export const initialWorkspaceState = {
   lastFailedSend: null,
   announce: null,
   alert: null,
-  railOpen: true,
+  railOpen: false,
   drawer: null,
   toasts: [],
 };

@@ -1,19 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import LeftRail from "./LeftRail.jsx";
+import AppHeader from "./AppHeader.jsx";
 import Composer from "./Composer.jsx";
 import DocumentMessage from "./DocumentMessage.jsx";
 import AnswerMessage, { StreamPulse } from "./AnswerMessage.jsx";
 import ReportMessage from "./ReportMessage.jsx";
 import EvidenceDrawer from "./EvidenceDrawer.jsx";
+import HomeHero from "./HomeHero.jsx";
+import DocumentShelf from "./DocumentShelf.jsx";
 import Toaster from "./Toaster.jsx";
 import Timestamp from "./Timestamp.jsx";
-import { sessionTitle } from "./format.js";
+import { isAllowedUploadFile, UPLOAD_ACCEPT } from "../lib/uploads.js";
 
-// Chat-first single-session surface (spec §4, T-34). One route, #/; the
-// message stream is the history. Rail (280px, collapsible) and evidence
-// drawer (480px overlay) support the chat; neither blocks it. Drop zone:
-// the whole chat surface (stream + composer) — the rail's Add documents
-// button is the keyboard path, so the veil is aria-hidden.
 export default function ChatWorkspace({ ws }) {
   const { state } = ws;
   const msgs = ws.msgs;
@@ -27,17 +24,12 @@ export default function ChatWorkspace({ ws }) {
   const [dragOver, setDragOver] = useState(false);
   const [invalidDrop, setInvalidDrop] = useState(false);
 
-  // Composer focus on session start (spec §8.2 — autofocus after the teach).
   useEffect(() => { inputRef.current?.focus(); }, []);
 
-  // inert on the chat surface while the drawer is open (focus trap support).
   useEffect(() => {
     if (mainRef.current) mainRef.current.inert = !!state.drawer;
   }, [state.drawer]);
 
-  // Three-beat entrance applies to newly appended messages; stagger capped
-  // at the first 8 of a batch (spec §7). The delay is fixed once per message
-  // id so later re-renders never restart the animation.
   useLayoutEffect(() => {
     if (msgs.length > prevLen.current) {
       const appended = msgs.length - prevLen.current;
@@ -69,14 +61,13 @@ export default function ChatWorkspace({ ws }) {
     dragDepth.current = 0;
     setDragOver(false);
     const files = [...e.dataTransfer.files];
-    // Disallowed type: the veil shakes once and the message records the
-    // per-file failure with the exact backend copy (spec §8.1).
-    if (files.some(f => !/\.(txt|md)$/i.test(f.name))) {
+    if (files.some(f => !isAllowedUploadFile(f.name))) {
       setInvalidDrop(true);
       clearTimeout(invalidTimer.current);
       invalidTimer.current = setTimeout(() => setInvalidDrop(false), 250);
     }
-    if (files.length > 0) ws.uploadFiles(files);
+    const allowed = files.filter(f => isAllowedUploadFile(f.name));
+    if (allowed.length > 0) ws.uploadFiles(allowed);
   };
 
   const streamingMsg = state.busy
@@ -84,109 +75,101 @@ export default function ChatWorkspace({ ws }) {
     : null;
   const lastAssistantStreaming = streamingMsg?.id;
 
-  const empty = msgs.length === 0;
-  const showTeach = empty && state.docs.length === 0;
+  const readyCount = state.docs.filter(d => (d.ingestStatus ?? "ready") === "ready").length;
+  const showHome = msgs.length === 0;
 
   return (
-    <div className="workspace">
+    <div className="workspace workspace-v2">
       <a className="skip-link" href="#composer-message"
         onClick={e => { e.preventDefault(); inputRef.current?.focus(); }}>
         Skip to composer
       </a>
-      <header className="shell-top">
-        <h1>DocAI</h1>
-        <span className="session-title">{sessionTitle(msgs)}</span>
-        <button
-          type="button"
-          className="rail-toggle"
-          aria-expanded={state.railOpen}
-          aria-controls="rail"
-          onClick={() => ws.setRailOpen(!state.railOpen)}
-        >{state.railOpen ? "Hide rail" : "Show rail"}</button>
-      </header>
-      <div className="app">
-        <div ref={mainRef} className="app-main">
-          {state.railOpen && (
-            <aside id="rail" className="rail">
-              <LeftRail
-                sessions={state.sessions}
-                currentSessionId={state.sessionId}
-                onSelectSession={ws.selectSession}
-                onNewSession={ws.createNewSession}
-                docs={state.docs}
-                messages={msgs}
-                uploadFiles={ws.uploadFiles}
-                removeDoc={ws.removeDoc}
-                inspectDoc={ws.inspectDoc}
-              />
-            </aside>
-          )}
-          <main
-            className="chat-col"
-            onDragEnter={onDragEnter}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onDrop={onDrop}
-          >
-            {dragOver && (
-              <div className={"drop-veil" + (invalidDrop ? " invalid" : "")} aria-hidden="true">
-                <p>Drop .txt or .md files to add them</p>
-              </div>
-            )}
-            <div className="chat-surface">
-              {showTeach && (
-                <div className="teach" role="note">
-                  <h2 className="home-title">Upload, wait for ready, then ask</h2>
-                  <p>1. Add up to five .txt or .md files from the rail or drop them here.</p>
-                  <p>2. Ask a quick factual question, or request a cross-document report.</p>
-                </div>
-              )}
-              <ol className="msgs" aria-label="Conversation">
-                {msgs.map(m => (
-                  <li key={m.id} className={`msg msg-in msg-${m.kind}`}
-                    style={delays.current.get(m.id) > 0 ? { animationDelay: `${delays.current.get(m.id)}ms` } : undefined}>
-                    <span className="visually-hidden msg-role">{m.kind === "user" ? "You said" : "DocAI"}</span>
-                    <div className="msg-body">
-                      {m.kind === "docs" && <DocumentMessage msg={m} />}
-                      {m.kind === "report" && <ReportMessage msg={m} />}
-                      {m.kind === "assistant" && (
-                        <AnswerMessage
-                          msg={m}
-                          streaming={m.id === lastAssistantStreaming}
-                          docs={state.docs}
-                          openEvidence={ws.openEvidence}
-                        />
-                      )}
-                      {m.kind === "user" && <p className="user-text">{m.text}</p>}
-                      {m.kind === "system" && <SystemMessage msg={m} ws={ws} />}
-                    </div>
-                    <span className="msg-meta"><Timestamp at={m.at} /></span>
-                    {m.kind === "assistant" && m.id === lastAssistantStreaming && !m.content && !m.trace && (
-                      <StreamPulse />
-                    )}
-                  </li>
-                ))}
-                <li aria-hidden="true" className="stream-end"><div ref={bottomRef} /></li>
-              </ol>
-            </div>
-            <Composer
-              input={state.input}
-              setInput={ws.setInput}
-              send={ws.send}
-              stopStream={ws.stopStream}
-              busy={state.busy}
-              uploading={state.uploading}
-              scope={state.scope}
-              docs={state.docs}
-              toggleScopeDoc={ws.toggleScopeDoc}
-              setScopeAll={ws.setScopeAll}
-              announce={ws.announce}
+      <AppHeader
+        sessions={state.sessions}
+        currentSessionId={state.sessionId}
+        onSelectSession={ws.selectSession}
+        onNewSession={ws.createNewSession}
+        messages={msgs}
+      />
+      <main
+        className="chat-column"
+        ref={mainRef}
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
+        {dragOver && (
+          <div className={"drop-veil" + (invalidDrop ? " invalid" : "")} aria-hidden="true">
+            <p>Drop documents to add them to this chat</p>
+          </div>
+        )}
+        <div className="chat-inner">
+          {showHome && (
+            <HomeHero
               uploadFiles={ws.uploadFiles}
-              inputRef={inputRef}
+              docCount={state.docs.length}
+              readyCount={readyCount}
             />
-          </main>
+          )}
+          {state.docs.length > 0 && (
+            <DocumentShelf
+              docs={state.docs}
+              messages={msgs}
+              inspectDoc={ws.inspectDoc}
+              removeDoc={ws.removeDoc}
+              uploadFiles={ws.uploadFiles}
+              accept={UPLOAD_ACCEPT}
+            />
+          )}
+          {!showHome && (
+            <ol className="msgs" aria-label="Conversation">
+              {msgs.map(m => (
+                <li key={m.id} className={`msg msg-in msg-${m.kind}`}
+                  style={delays.current.get(m.id) > 0 ? { animationDelay: `${delays.current.get(m.id)}ms` } : undefined}>
+                  <span className="visually-hidden msg-role">{m.kind === "user" ? "You said" : "DocAI"}</span>
+                  <div className="msg-body">
+                    {m.kind === "docs" && <DocumentMessage msg={m} />}
+                    {m.kind === "report" && <ReportMessage msg={m} />}
+                    {m.kind === "assistant" && (
+                      <AnswerMessage
+                        msg={m}
+                        streaming={m.id === lastAssistantStreaming}
+                        docs={state.docs}
+                        openEvidence={ws.openEvidence}
+                      />
+                    )}
+                    {m.kind === "user" && <p className="user-text">{m.text}</p>}
+                    {m.kind === "system" && <SystemMessage msg={m} ws={ws} />}
+                  </div>
+                  <span className="msg-meta"><Timestamp at={m.at} /></span>
+                  {m.kind === "assistant" && m.id === lastAssistantStreaming && !m.content && !m.trace && (
+                    <StreamPulse />
+                  )}
+                </li>
+              ))}
+              <li aria-hidden="true" className="stream-end"><div ref={bottomRef} /></li>
+            </ol>
+          )}
+          {showHome && <div className="home-scroll-pad" aria-hidden="true"><div ref={bottomRef} /></div>}
         </div>
-      </div>
+        <Composer
+          input={state.input}
+          setInput={ws.setInput}
+          send={ws.send}
+          stopStream={ws.stopStream}
+          busy={state.busy}
+          uploading={state.uploading}
+          scope={state.scope}
+          docs={state.docs}
+          toggleScopeDoc={ws.toggleScopeDoc}
+          setScopeAll={ws.setScopeAll}
+          announce={ws.announce}
+          uploadFiles={ws.uploadFiles}
+          inputRef={inputRef}
+          uploadAccept={UPLOAD_ACCEPT}
+        />
+      </main>
       {state.drawer && <EvidenceDrawer drawer={state.drawer} onClose={ws.closeDrawer} />}
       <Toaster toasts={state.toasts} onDismiss={ws.dismissToast} />
       <div className="visually-hidden" role="status" aria-live="polite">{state.announce}</div>
@@ -195,8 +178,6 @@ export default function ChatWorkspace({ ws }) {
   );
 }
 
-// M-08 — system / error messages: small, flat, muted, never a card.
-// M-08c names the next action (Try again re-sends the exact failed body).
 function SystemMessage({ msg, ws }) {
   if (msg.variant === "error") {
     return (

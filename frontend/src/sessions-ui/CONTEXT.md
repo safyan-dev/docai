@@ -2,7 +2,7 @@
 
 Chat-first workspace: session rail, composer, uploads, quick-ask streaming, report progress, evidence drawer.
 
-**Owns:** React state (`state/`), SSE client hooks, presentation components under `components/`.
+**Owns:** React state (`state/`), SSE client hooks, centered chat home (`HomeHero`, `DocumentShelf`, `AppHeader`) under `components/`.
 
 **Must not:** Call plan/delegate APIs, embed ingest/report business rules server-side, or depend on backend folder layout.
 

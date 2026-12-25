@@ -417,6 +417,16 @@ export function useWorkspace() {
         body: JSON.stringify(body),
         signal: ctrl.signal,
       });
+      if (res.status === 409) {
+        const payload = await res.json().catch(() => ({}));
+        if (payload.intent === "report") {
+          dispatch({ type: "MSG_REMOVED", id: assistantId });
+          sending.current = false;
+          dispatch({ type: "BUSY_SET", value: false });
+          await doReport(message);
+          return;
+        }
+      }
       if (!res.ok) throw new Error(await readApiError(res));
       if (!res.body) throw new Error("Chat response has no body");
       await readSse(res, ev => {
