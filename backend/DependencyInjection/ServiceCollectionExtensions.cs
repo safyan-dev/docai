@@ -32,8 +32,16 @@ public static class ServiceCollectionExtensions
                     warnings.Ignore(RelationalEventId.PendingModelChangesWarning)));
         services.AddHostedService<DatabaseInitializer>();
 
-        services.AddHttpClient<IChatClient, OpenAiCompatibleChatClient>();
-        services.AddHttpClient<IEmbeddingClient, OpenAiCompatibleEmbeddingClient>();
+        if (configuration.GetValue<bool>($"{LlmOptions.SectionName}:UseTestFakes"))
+        {
+            services.AddSingleton<IChatClient, DevFakeChatClient>();
+            services.AddSingleton<IEmbeddingClient, DevFakeEmbeddingClient>();
+        }
+        else
+        {
+            services.AddHttpClient<IChatClient, OpenAiCompatibleChatClient>();
+            services.AddHttpClient<IEmbeddingClient, OpenAiCompatibleEmbeddingClient>();
+        }
 
         services.AddSingleton<InjectionScanner>();
         services.AddSingleton<ITextChunker, TokenChunker>();
