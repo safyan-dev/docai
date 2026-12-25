@@ -10,4 +10,7 @@ public sealed class LlmOptions
     public double Temperature { get; set; } = 0.2;
     public string EmbeddingModel { get; set; } = "";
     public int EmbeddingDimensions { get; set; } = 768;
+
+    /// <summary>When true, register in-process LLM fakes instead of HTTP clients (local E2E host only).</summary>
+    public bool UseTestFakes { get; set; }
 }
