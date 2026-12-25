@@ -46,6 +46,12 @@ public sealed class IngestOrchestrator(
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if (job.File.Error is not null)
+            {
+                store.FailIngest(job.DocumentId, job.File.Error);
+                return new IngestionResult(job.File.Error, job.DocumentId, job.File.FileName);
+            }
+
             store.MarkProcessing(job.DocumentId);
             var outcome = await worker.ProcessAsync(sessionId, job.DocumentId, job.File, cancellationToken).ConfigureAwait(false);
             if (outcome.Error is not null)

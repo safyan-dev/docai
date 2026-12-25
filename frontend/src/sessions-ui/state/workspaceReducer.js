@@ -66,14 +66,7 @@ export function initWorkspaceState() {
   };
 }
 
-export function mapServerMessages(rows) {
-  return rows.map((row, index) => ({
-    id: `srv-${index}-${row.role}`,
-    kind: row.role === "user" ? "user" : "assistant",
-    content: row.content,
-    at: Date.now() - (rows.length - index),
-  }));
-}
+export { mapServerMessages } from "./sessionPayload.js";
 
 export function reducer(state, action) {
   switch (action.type) {

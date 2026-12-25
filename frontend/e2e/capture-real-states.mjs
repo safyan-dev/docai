@@ -122,12 +122,28 @@ const docsWithFiles = page.waitForResponse(async r => {
     return false;
   }
 }, { timeout: 30000 });
+const sessionWithMessages = page.waitForResponse(async r => {
+  if (r.request().method() !== "GET") return false;
+  if (!r.url().endsWith(`/api/sessions/${priorSessionId}`)) return false;
+  if (!r.ok()) return false;
+  try {
+    const body = await r.json();
+    return Array.isArray(body.messages) && body.messages.length > 0;
+  } catch {
+    return false;
+  }
+}, { timeout: 30000 });
 await prior.click();
-await docsWithFiles;
+await Promise.all([docsWithFiles, sessionWithMessages]);
 const activeSessionId = await page.evaluate(() => localStorage.getItem("docai.sessionId"));
 if (activeSessionId !== priorSessionId) {
   throw new Error(`session switch failed: expected ${priorSessionId}, got ${activeSessionId}`);
 }
+if (await page.getByRole("heading", { name: "UI error" }).count()) {
+  throw new Error("error boundary visible after reopening earlier chat");
+}
+await page.locator(".doc-shelf .doc-chip-name").first().waitFor({ state: "visible", timeout: 15000 });
+await page.locator(".user-text").first().waitFor({ state: "visible", timeout: 15000 });
 await shot("08-reopen-earlier-chat.png");
 
 await browser.close();
@@ -135,6 +151,7 @@ await browser.close();
 const pairs = [
   ["02-upload-ingest-status.png", "03-ingest-complete-shelf.png"],
   ["05-report-streaming-progress.png", "06-report-finished.png"],
+  ["07-new-chat-empty.png", "08-reopen-earlier-chat.png"],
 ];
 for (const [a, b] of pairs) {
   const ha = await md5(path.join(outDir, a));

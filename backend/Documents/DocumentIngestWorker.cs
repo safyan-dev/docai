@@ -14,10 +14,8 @@ public sealed class DocumentIngestWorker(IEmbeddingClient embeddings, ITextChunk
         IngestFile file,
         CancellationToken cancellationToken)
     {
-        var extension = Path.GetExtension(file.FileName);
-        if (!string.Equals(extension, ".txt", StringComparison.OrdinalIgnoreCase) &&
-            !string.Equals(extension, ".md", StringComparison.OrdinalIgnoreCase))
-            return new IngestWorkerResult("Only .txt and .md files are supported", null);
+        if (!DocumentTextExtractor.IsSupported(file.FileName))
+            return new IngestWorkerResult("Only .txt, .md, .pdf and .docx files are supported", null);
 
         if (string.IsNullOrWhiteSpace(file.Text))
             return new IngestWorkerResult("File is empty", null);

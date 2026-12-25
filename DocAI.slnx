@@ -6,6 +6,7 @@
     <Project Path="tests/DocAI.Contracts/DocAI.Contracts.csproj" />
     <Project Path="tests/DocAI.IntegrationTests/DocAI.IntegrationTests.csproj" />
     <Project Path="tests/DocAI.UnitTests/DocAI.UnitTests.csproj" />
+    <Project Path="tests/DocAI.E2eHost/DocAI.E2eHost.csproj" />
   </Folder>
   <Folder Name="/evals/">
     <Project Path="evals/DocAI.Evals/DocAI.Evals.csproj" />

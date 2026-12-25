@@ -11,14 +11,26 @@ export default function AppHeader({
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
+  const toggleRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
     const onDoc = e => {
       if (menuRef.current && !menuRef.current.contains(e.target)) setOpen(false);
     };
+    const onKey = e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
     document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   const title = sessionTitle(messages);
@@ -39,15 +51,15 @@ export default function AppHeader({
         </button>
         <button
           type="button"
+          ref={toggleRef}
           className="btn-secondary"
           aria-expanded={open}
-          aria-haspopup="listbox"
           onClick={() => setOpen(v => !v)}
         >
           Earlier chats
         </button>
         {open && (
-          <ul className="session-menu" role="listbox" aria-label="Earlier chats">
+          <ul className="session-menu" aria-label="Earlier chats">
             {sessions.length === 0 && (
               <li className="session-menu-empty">No saved chats yet</li>
             )}
@@ -55,8 +67,7 @@ export default function AppHeader({
               <li key={session.id}>
                 <button
                   type="button"
-                  role="option"
-                  aria-selected={session.id === currentSessionId}
+                  aria-current={session.id === currentSessionId ? "true" : undefined}
                   className={"session-menu-item" + (session.id === currentSessionId ? " active" : "")}
                   onClick={() => {
                     onSelectSession(session.id);

@@ -85,7 +85,7 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var message = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Only .txt and .md files are supported", message);
+        Assert.Contains("PDF could not be parsed", message);
 
         var docs = await app.Client.GetFromJsonAsync<List<DocumentInfo>>("/api/docs");
         var failed = Assert.Single(docs!, d => d.Name == "paper.pdf");
@@ -242,7 +242,7 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
         var payload = await response.Content.ReadFromJsonAsync<BatchUploadResponse>();
         var bad = Assert.Single(payload!.Documents);
         Assert.Equal("failed", bad.Status);
-        Assert.Contains("Only .txt and .md", bad.Error ?? "", StringComparison.Ordinal);
+        Assert.Contains("Only .txt, .md, .pdf and .docx", bad.Error ?? "", StringComparison.Ordinal);
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
 
         var bad = Assert.Single(payload.Documents, doc => doc.Name == "clip.mp4");
         Assert.Equal("failed", bad.Status);
-        Assert.Contains("Only .txt and .md", bad.Error ?? "", StringComparison.Ordinal);
+        Assert.Contains("Only .txt, .md, .pdf and .docx", bad.Error ?? "", StringComparison.Ordinal);
     }
 
     sealed record SessionDocumentListItem(
@@ -295,7 +295,7 @@ public sealed class UploadEndpointTests(DocAIApp app) : IAsyncLifetime
         var failed = Assert.Single(list, row => row.Name == "clip.mp4");
         Assert.Equal("failed", failed.Status);
         Assert.Equal(0, failed.Chunks);
-        Assert.Contains("Only .txt and .md", failed.Error ?? "", StringComparison.Ordinal);
+        Assert.Contains("Only .txt, .md, .pdf and .docx", failed.Error ?? "", StringComparison.Ordinal);
     }
 
     [Fact]

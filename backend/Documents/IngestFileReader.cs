@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Http;
 
 namespace DocAI.Documents;
@@ -8,11 +9,27 @@ public static class IngestFileReader
     {
         if (file.Length == 0) return null;
 
-        string text;
+        var bytes = new MemoryStream();
         await using (var stream = file.OpenReadStream())
-        using (var reader = new StreamReader(stream))
-            text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+            await stream.CopyToAsync(bytes, cancellationToken).ConfigureAwait(false);
 
-        return new IngestFile(file.FileName, text);
+        if (DocumentTextExtractor.IsSupported(file.FileName))
+        {
+            string? text;
+            try
+            {
+                text = DocumentTextExtractor.Extract(file.FileName, bytes.ToArray());
+            }
+            catch (InvalidOperationException exception)
+            {
+                return new IngestFile(file.FileName, "", exception.Message);
+            }
+
+            if (text is null)
+                return new IngestFile(file.FileName, "", "No readable text found — the file may be scanned or corrupted.");
+            return new IngestFile(file.FileName, text);
+        }
+
+        return new IngestFile(file.FileName, Encoding.UTF8.GetString(bytes.ToArray()));
     }
 }

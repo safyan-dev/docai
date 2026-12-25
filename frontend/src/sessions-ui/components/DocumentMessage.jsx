@@ -60,7 +60,7 @@ export default function DocumentMessage({ msg }) {
       )}
       {failures.length > 0 && (
         <p className="docmsg-recovery" role="note">
-          {failures.length} of {msg.files.length} {msg.files.length === 1 ? "file" : "files"} failed. Only .txt and .md are supported.
+          {failures.length} of {msg.files.length} {msg.files.length === 1 ? "file" : "files"} failed. Only .txt, .md, .pdf and .docx are supported.
         </p>
       )}
       {msg.note && <p className="docmsg-note">{msg.note}</p>}

@@ -13,12 +13,16 @@ require() {
 
 require dotnet
 require gitleaks
+require node
 
 echo "check-fast: dotnet build"
 dotnet build DocAI.slnx --verbosity minimal
 
 echo "check-fast: unit tests"
 dotnet test tests/DocAI.UnitTests/DocAI.UnitTests.csproj --verbosity minimal --no-build
+
+echo "check-fast: frontend session payload tests"
+node --test "$ROOT/frontend/src/sessions-ui/state/workspaceReducer.test.mjs"
 
 echo "check-fast: gitleaks"
 gitleaks dir . --redact --no-banner --config "$ROOT/.gitleaks.toml"

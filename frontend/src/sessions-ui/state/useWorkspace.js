@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import {
   initWorkspaceState,
-  mapServerMessages,
   parseHash,
   readSessionId,
   reducer,
   writeRailOpen,
   writeSessionId,
 } from "./workspaceReducer.js";
+import {
+  mapServerMessages,
+  normalizeSessionDocumentRow,
+  normalizeSessionSummary,
+} from "./sessionPayload.js";
 import { readSse } from "../hooks/useEventStream.js";
 
 async function readApiError(res) {
@@ -86,21 +90,17 @@ export function useWorkspace() {
     const rows = await res.json();
     dispatch({
       type: "DOCS_LOADED",
-      docs: rows.map(row => ({
-        id: row.id,
-        name: row.name,
-        chunks: row.chunks,
-        uploadedAt: row.uploadedAt,
-        ingestStatus: row.status,
-        error: row.error,
-      })),
+      docs: rows.map(normalizeSessionDocumentRow),
     });
   }, []);
 
   const loadSessions = useCallback(async () => {
     const res = await fetch("/api/sessions");
     if (!res.ok) throw new Error(await readApiError(res));
-    dispatch({ type: "SESSIONS_SET", sessions: await res.json() });
+    dispatch({
+      type: "SESSIONS_SET",
+      sessions: (await res.json()).map(normalizeSessionSummary),
+    });
   }, []);
 
   const hydrateSession = useCallback(async (sessionId) => {

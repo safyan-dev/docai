@@ -61,7 +61,7 @@ public sealed class DocumentIngestionServiceTests
         Assert.Equal(2, results.Count);
         Assert.Null(results[0].Error);
         Assert.NotNull(results[1].Error);
-        Assert.Contains("Only .txt and .md", results[1].Error);
+        Assert.Contains("Only .txt, .md, .pdf and .docx", results[1].Error);
     }
 
     [Fact]
@@ -86,9 +86,9 @@ public sealed class DocumentIngestionServiceTests
     {
         var service = CreateService(new FakeEmbeddingClient());
 
-        var result = await service.IngestAsync(FormFileOf("paper.pdf", "binary-ish content"), DocumentSessionKeys.UnscopedUpload);
+        var result = await service.IngestAsync(FormFileOf("clip.mp4", "bytes"), DocumentSessionKeys.UnscopedUpload);
 
-        Assert.Equal("Only .txt and .md files are supported", result.Error);
+        Assert.Equal("Only .txt, .md, .pdf and .docx files are supported", result.Error);
         Assert.False(string.IsNullOrEmpty(result.Id));
     }
 

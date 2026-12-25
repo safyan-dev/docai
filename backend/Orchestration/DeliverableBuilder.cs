@@ -47,6 +47,9 @@ public static class DeliverableBuilder
     public static string SystemPrompt =>
         """
         You are a report consolidator. Combine the step outputs below into one cohesive markdown report.
+        Structure the report for scanning: start with a one-paragraph summary, then use ## section headings,
+        short paragraphs (two to four sentences), and bullet lists for parallel facts. Never emit a paragraph
+        longer than five sentences.
         Every factual claim must end with a citation marker [n] where n is a source number from the SOURCES list.
         When a claim states a fact, quote the exact supporting text from that source in double quotes.
         Cite only sources from the SOURCES list; never invent sources or citation numbers.
@@ -145,15 +148,15 @@ public static class DeliverableBuilder
     static string Annotation(Claim claim) => claim.Label switch
     {
         TrustLabel.Verified => "",
-        TrustLabel.Conflicting => " (conflicting)" + QuoteEvidence(claim),
-        _ => " (unverified)",
+        TrustLabel.Conflicting => " *(conflicting)*" + QuoteEvidence(claim),
+        _ => " *(unverified)*",
     };
 
     static string QuoteEvidence(Claim claim)
     {
         var builder = new StringBuilder();
         foreach (var evidence in claim.Evidence)
-            builder.Append($"\n- [{evidence.SourceNumber}] {evidence.DocName}: \"{evidence.SourceText}\"");
+            builder.Append($"\n\n- [{evidence.SourceNumber}] {evidence.DocName}: \"{evidence.SourceText}\"");
         return builder.ToString();
     }
 

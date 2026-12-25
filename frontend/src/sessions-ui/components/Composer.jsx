@@ -8,6 +8,7 @@ export default function Composer({
 }) {
   const [scopeOpen, setScopeOpen] = useState(false);
   const scopeBtnRef = useRef(null);
+  const scopeRowRef = useRef(null);
   const areaRef = useRef(null);
 
   useEffect(() => {
@@ -18,6 +19,17 @@ export default function Composer({
     el.style.height = `${Math.min(el.scrollHeight, max)}px`;
     el.style.overflowY = el.scrollHeight > max ? "auto" : "hidden";
   }, [input]);
+
+  useEffect(() => {
+    if (!scopeOpen) return;
+    const onDoc = e => {
+      if (scopeRowRef.current && !scopeRowRef.current.contains(e.target)) {
+        setScopeOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [scopeOpen]);
 
   const submit = e => {
     e.preventDefault();
@@ -62,7 +74,7 @@ export default function Composer({
   return (
     <form className="composer" onSubmit={submit} ref={formRef}>
       {docs.length > 0 && (
-        <div className="composer-row composer-scope-row">
+        <div className="composer-row composer-scope-row" ref={scopeRowRef}>
           <button
             type="button"
             ref={scopeBtnRef}

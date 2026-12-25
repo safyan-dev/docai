@@ -7,11 +7,11 @@
   :root {
     /* CircleCI palette */
     --cci-primary: #00db75;
-    --cci-on-primary: #005700;
+    --cci-on-primary: #003d00;
     --cci-primary-edge: #48a35a;
     --cci-primary-glow: #00f583;
     --cci-arrow-green: #00b35f;
-    --cci-accent-blue: #0055ff;
+    --cci-link-ink: #007a38;
     --cci-canvas: #f4f6f9;
     --cci-surface: #ffffff;
     --cci-hairline: #d7dbe3;
@@ -46,7 +46,7 @@
     --muted: var(--cci-canvas);
     --muted-foreground: var(--cci-ink-muted);
     --border: var(--cci-hairline);
-    --ring: var(--cci-arrow-green);
+    --ring: var(--cci-link-ink);
     --destructive: var(--cci-badge-coral-ink);
 
     /* Legacy DocAI CSS variable bridge */
@@ -67,12 +67,12 @@
     --accent-soft: #e8fff3;
     --ok: var(--cci-badge-green-ink);
     --ok-bg: var(--cci-badge-green);
-    --warn: var(--cci-badge-blue-ink);
-    --warn-bg: var(--cci-badge-blue);
+    --warn: var(--cci-badge-cream-ink);
+    --warn-bg: var(--cci-badge-cream);
     --danger: var(--cci-badge-coral-ink);
     --danger-bg: var(--cci-badge-coral);
-    --link: var(--cci-arrow-green);
-    --focus-ring: var(--cci-arrow-green);
+    --link: var(--cci-link-ink);
+    --focus-ring: var(--cci-link-ink);
     --navy-deep: var(--cci-navy);
     --navy-card: var(--cci-navy);
     --navy-panel: var(--cci-navy);
@@ -113,6 +113,10 @@
     --r-card: 16px;
     --shadow-1: none;
     --shadow-drawer: 0 0 0 1px var(--cci-hairline);
+
+    /* Overlays and scrims (off-token rgba retired) */
+    --scrim: rgba(28, 39, 58, 0.45);
+    --drop-tint: rgba(28, 39, 58, 0.04);
 
     --dur-instant: 80ms;
     --dur-fast: 150ms;
